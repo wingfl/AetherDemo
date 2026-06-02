@@ -4,14 +4,9 @@ import { beforeEach, afterEach } from './guard'
 const routes = [
   {
     path: '/',
-    name: 'CanvasEditor',
-    component: () => import('@/views/canvas/index.vue')
+    name: 'ParameterConfig',
+    component: () => import('@/views/parameter-config/index.vue')
   }
-  // {
-  //   path: '/image',
-  //   name: 'ImageGenerator',
-  //   component: () => import('@/views/ImageGenerator.vue')
-  // }
 ]
 
 const router = createRouter({

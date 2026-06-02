@@ -18,19 +18,22 @@ import Navbar from './components/Navbar.vue'
   box-sizing: border-box;
 }
 
-body {
+html, body {
   font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
   background: #0d0d0d;
+  height: 100%;
+  overflow: hidden;
 }
 
 .app-container {
-  min-height: 100vh;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
 
 .main-content {
   flex: 1;
-  min-height: calc(100vh - 60px);
+  height: calc(100% - 60px);
+  overflow: hidden;
 }
 </style>

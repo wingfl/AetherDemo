@@ -19,8 +19,7 @@
 
 <script setup>
 const navItems = [
-  { path: '/', label: '画布编辑', icon: '🖌️' }
-  // { path: '/image', label: '图片生成', icon: '🎨' }
+  { path: '/', label: '参数配置', icon: '⚙️' }
 ]
 </script>
 
