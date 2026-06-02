@@ -235,8 +235,8 @@
                 <option v-for="n in countOptions" :key="n" :value="n">{{ n }}张</option>
               </select>
             </div>
-            <button class="generate-btn" :disabled="!hasMaskContent" @click="openAiParamsDialog">
-              <span>开始重绘</span>
+            <button class="generate-btn" :disabled="!hasMaskContent" @click="exportApiParams">
+              <span>导出参数</span>
             </button>
           </div>
         </div>
@@ -297,13 +297,12 @@ const promptText = ref('')
 const generateCount = ref(1)
 const selectedModel = ref('')
 
-// 模型列表（TODO: 替换为后端接口数据）
+// 模型列表（逐个测试验证，支持局部重绘的才保留）
 const modelOptions = ref([
-  { value: 'stable-diffusion-xl', label: 'Stable Diffusion XL', maxCount: 4 },
-  { value: 'stable-diffusion-3', label: 'Stable Diffusion 3', maxCount: 2 },
-  { value: 'stable-diffusion-3-turbo', label: 'SD3 Turbo', maxCount: 1 },
-  { value: 'flux-1-dev', label: 'Flux.1 Dev', maxCount: 4 },
-  { value: 'flux-1-schnell', label: 'Flux.1 Schnell', maxCount: 3 },
+  { value: 'qwen-image-edit', label: 'Qwen Image Edit', maxCount: 1 },
+  { value: 'doubao-seedream-4-0', label: '豆包 Seedream 4.0', maxCount: 1 },
+  { value: 'doubao-seedream-4-5', label: '豆包 Seedream 4.5', maxCount: 1 },
+  { value: 'gpt-image-2', label: 'GPT Image 2', maxCount: 1 },
 ])
 
 // 当前模型支持的张数选项
@@ -410,9 +409,127 @@ const cursorConfig = computed(() => {
   }
 })
 
-const openAiParamsDialog = () => {
-  // TODO: 对接后端 AI 生成接口
-  console.log('开始重绘 - 待对接 API')
+// 生成状态（预留，Apifox 测试通过后对接 API 时启用）
+// const isGenerating = ref(false)
+// const generationProgress = ref(0)
+// const generationTaskId = ref(null)
+// let pollingTimer = null
+
+// catalog_row_id 映射（只保留已验证支持局部重绘的模型）
+const getCatalogRowId = (model) => {
+  const mapping = {
+    'qwen-image-edit': 'qwen-image-edit__image_to_image__QWenImageEditApiNeorigin',
+    'doubao-seedream-4-0': 'doubao-seedream-4-0__image_to_image__ByteDanceImageNodeNeorigin',
+    'doubao-seedream-4-5': 'doubao-seedream-4-5__image_to_image__ByteDanceImageNodeNeorigin',
+    'gpt-image-2': 'gpt-image-2__image_to_image__GPTImage2EditNodeNeorigin',
+  }
+  return mapping[model] || `${model}__image_to_image__NeoriginApi`
+}
+
+const exportApiParams = () => {
+  if (!hasMaskContent.value) return
+
+  if (!maskCanvas.value || !currentEditingImage.value) {
+    alert('缺少 mask 数据或原图')
+    return
+  }
+
+  // 生成标准黑白 mask（尺寸与原图一致）
+  const originalWidth = currentEditingImage.value.originalWidth
+  const originalHeight = currentEditingImage.value.originalHeight
+  const exportCanvas = document.createElement('canvas')
+  exportCanvas.width = originalWidth
+  exportCanvas.height = originalHeight
+  const exportCtx = exportCanvas.getContext('2d')
+
+  // 背景填充黑色（保留区域）
+  exportCtx.fillStyle = '#000000'
+  exportCtx.fillRect(0, 0, originalWidth, originalHeight)
+
+  // 将绘制 mask（缩放后尺寸）缩放到原图尺寸
+  exportCtx.drawImage(maskCanvas.value, 0, 0, originalWidth, originalHeight)
+
+  // 将绿色涂抹区域转为白色（修改区域）
+  const imageData = exportCtx.getImageData(0, 0, originalWidth, originalHeight)
+  const data = imageData.data
+  for (let i = 0; i < data.length; i += 4) {
+    // 检测绿色 (0, 255, 136 附近) —— G 通道远大于 R 和 B
+    if (data[i + 1] > 150 && data[i] < 100 && data[i + 2] < 150) {
+      data[i] = 255     // R
+      data[i + 1] = 255 // G
+      data[i + 2] = 255 // B
+      data[i + 3] = 255 // A
+    }
+  }
+  exportCtx.putImageData(imageData, 0, 0)
+
+  const maskDataUrl = exportCanvas.toDataURL('image/png')
+  const imageDataUrl = currentEditingImage.value.src
+
+  // ====== 生成两种参数格式，在 Apifox 中分别测试 ======
+
+  // 格式A：image + mask 顶层字段（当前格式）
+  const paramsA = {
+    catalog_row_id: getCatalogRowId(selectedModel.value),
+    image: imageDataUrl,
+    mask: maskDataUrl,
+    model: selectedModel.value,
+    n: generateCount.value,
+    prompt: promptText.value || '',
+    prompt_extend: false,
+    size: `${originalWidth}*${originalHeight}`,
+    type: 'image-to-image',
+    watermark: false,
+  }
+
+  // 格式B：ref_media 数组（mask 作为第二个元素，role: "mask"）
+  const paramsB = {
+    catalog_row_id: getCatalogRowId(selectedModel.value),
+    model: selectedModel.value,
+    n: generateCount.value,
+    prompt: promptText.value || '',
+    prompt_extend: false,
+    ref_media: [
+      { url: imageDataUrl, role: 'reference', media_type: 'image' },
+      { url: maskDataUrl, role: 'mask', media_type: 'mask' },
+    ],
+    size: `${originalWidth}*${originalHeight}`,
+    type: 'image-to-image',
+    watermark: false,
+  }
+
+  // 格式C：ref_media 数组 + type 改为 inpainting
+  const paramsC = {
+    ...paramsB,
+    type: 'inpainting',
+  }
+
+  // 格式D：GPT Image 2 专用格式（image_urls + mask_url，按 toapis 文档）
+  const paramsD = {
+    catalog_row_id: getCatalogRowId(selectedModel.value),
+    model: selectedModel.value,
+    prompt: promptText.value || '',
+    image_urls: [imageDataUrl],
+    mask_url: maskDataUrl,
+    size: `${originalWidth}*${originalHeight}`,
+    quality: 'medium',
+  }
+
+  const allParams = { A_顶层字段: paramsA, B_ref_media: paramsB, C_inpainting: paramsC, D_gpt_image2: paramsD }
+
+  console.log('[局部重绘] 格式A（image+mask顶层）:', paramsA)
+  console.log('[局部重绘] 格式B（ref_media数组）:', paramsB)
+  console.log('[局部重绘] 格式C（ref_media + type=inpainting）:', paramsC)
+  console.log('[局部重绘] 格式D（GPT Image 2: image_urls+mask_url）:', paramsD)
+  console.log('[局部重绘] API 地址: POST https://aether.neorigin.com.cn/api/v1/generation/image')
+
+  const text = JSON.stringify(allParams, null, 2)
+  navigator.clipboard.writeText(text).then(() => {
+    alert('✅ 四种参数格式已复制到剪贴板!\n\n在 Apifox 中分别测试:\n• 格式A: image + mask 顶层字段\n• 格式B: ref_media 数组（mask role=mask）\n• 格式C: ref_media + type=inpainting\n• 格式D: GPT Image 2 专用（image_urls + mask_url）\n\n完整参数已输出到 Console (F12)')
+  }).catch(() => {
+    console.log('[局部重绘] 复制失败，请从 F12 Console 复制以下 JSON:\n', text)
+    alert('剪贴板写入失败，请从 F12 Console 复制 JSON')
+  })
 }
 
 // 初始化离屏 mask canvas
