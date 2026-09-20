@@ -10,7 +10,14 @@ export default defineConfig({
     }
   },
   server: {
-    open: true
+    open: true,
+    proxy: {
+      '/api/v1': {
+        target: 'https://aether.neorigin.com.cn',
+        changeOrigin: true,
+        secure: false
+      }
+    }
   },
   base: './'
 })

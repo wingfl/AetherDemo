@@ -4,8 +4,8 @@ import { beforeEach, afterEach } from './guard'
 const routes = [
   {
     path: '/',
-    name: 'ParameterConfig',
-    component: () => import('@/views/parameter-config/index.vue')
+    name: 'Canvas',
+    component: () => import('@/views/canvas/index.vue')
   }
 ]
 

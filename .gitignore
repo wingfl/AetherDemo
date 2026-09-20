@@ -5,3 +5,8 @@ build/
 *.log
 .vscode/
 .idea/
+
+# 本地工作数据 / 临时产物
+.workbuddy/
+dev_out.txt
+NUL

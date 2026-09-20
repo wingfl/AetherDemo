@@ -25,6 +25,10 @@ html, body {
   overflow: hidden;
 }
 
+#app {
+  height: 100%;
+}
+
 .app-container {
   height: 100%;
   display: flex;
@@ -33,7 +37,7 @@ html, body {
 
 .main-content {
   flex: 1;
-  height: calc(100% - 60px);
+  min-height: 0;
   overflow: hidden;
 }
 </style>

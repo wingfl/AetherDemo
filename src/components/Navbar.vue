@@ -1,7 +1,6 @@
 <template>
   <nav class="navbar">
     <div class="nav-content">
-      <div class="nav-title">AI Image Studio</div>
       <div class="nav-links">
         <router-link
           v-for="item in navItems"
@@ -34,15 +33,9 @@ const navItems = [
 
 .nav-content {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   padding: 12px 16px;
-}
-
-.nav-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #00ff88;
 }
 
 .nav-links {
