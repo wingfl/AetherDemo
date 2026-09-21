@@ -716,11 +716,14 @@ const staleRefCount = computed(() => staleRefSlots.value.length)
 // 依据：BytePlus 官方交互编辑指南 —— 坐标以 <bbox> 标记写进 prompt 提交，无独立坐标字段
 const isSeedreamModel = computed(() => selectedModel.value.startsWith('doubao-seedream'))
 
-// 仅在「框选 + Seedream」下启用 @ 引用
+// @ 引用能力是否可用：只看处理方式与模型，**不看画布上有没有框**
+// 二者用途不同，不能合并：清除画布后框为 0，但仍是「框选 + Seedream」，
+// 提示词里的引用标签应保留并转入失效态，一旦把「没有框」也算作不支持就会把标签降级成纯文本。
+const mentionSupported = computed(() => inpaintMode.value === 'bbox' && isSeedreamModel.value)
+
+// 仅在「框选 + Seedream」下启用 @ 引用（画布上无框时不弹下拉，因为无框可引用）
 // Wan 2.7 坐标走独立 bbox_list 字段，提示词里不需要位置指代，故不启用本设计
-const mentionEnabled = computed(
-  () => inpaintMode.value === 'bbox' && isSeedreamModel.value && bboxList.value.length > 0
-)
+const mentionEnabled = computed(() => mentionSupported.value && bboxList.value.length > 0)
 
 // 框选后未在提示词中引用任何区域 → 提示（仅 Seedream）
 const showMentionHint = computed(
@@ -1288,8 +1291,10 @@ const clearPromptEditor = () => {
   if (promptEditorRef.value) promptEditorRef.value.innerHTML = ''
 }
 
-// 切到不适用 @ 引用的模型时，把已有 chip 降级为普通文字
-watch(mentionEnabled, (on, was) => {
+// 切到不适用 @ 引用的处理方式或模型时，把已有 chip 降级为普通文字
+// 判据用 mentionSupported（只看处理方式与模型）：清除画布、框被顶替都不触发降级，
+// 引用标签应保留下来并转入失效态（红标签），而不是被换成一段普通文字
+watch(mentionSupported, (on, was) => {
   if (was && !on) nextTick(demoteBboxChips)
 })
 
