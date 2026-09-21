@@ -201,11 +201,11 @@
                     :config="selectionRect"
                   />
                   <!-- 框选：白底衬 + 彩色实线（框1 橙 / 框2 蓝），左上角带编号标签牌 -->
-                  <template v-for="(bbox, i) in bboxList" :key="'bbox-'+i">
-                    <Rect :config="bboxBaseConfig(bbox, i)" />
-                    <Rect :config="bboxStrokeConfig(bbox, i)" />
-                    <Rect :config="bboxTagBgConfig(bbox, i)" />
-                    <Text :config="bboxTagTextConfig(bbox, i)" />
+                  <template v-for="bbox in bboxList" :key="'bbox-'+bbox.slot">
+                    <Rect :config="bboxBaseConfig(bbox, bboxThemeIndex(bbox))" />
+                    <Rect :config="bboxStrokeConfig(bbox, bboxThemeIndex(bbox))" />
+                    <Rect :config="bboxTagBgConfig(bbox, bboxThemeIndex(bbox))" />
+                    <Text :config="bboxTagTextConfig(bbox, bboxThemeIndex(bbox))" />
                   </template>
                 </Group>
                 <Circle
@@ -362,14 +362,14 @@
             <div class="prompt-editor-wrap">
               <div v-if="mentionOpen" class="mention-menu">
                 <button
-                  v-for="(bbox, i) in bboxList"
-                  :key="'mention-' + i"
+                  v-for="bbox in bboxList"
+                  :key="'mention-' + bbox.slot"
                   class="mention-item"
-                  @mousedown.prevent="insertMention(bbox, i)"
+                  @mousedown.prevent="insertMention(bbox)"
                 >
-                  <span class="mention-dot" :style="{ background: bboxTheme(i).stroke }"></span>
-                  <span class="mention-name">框选区域{{ i + 1 }}</span>
-                  <span class="mention-state">{{ isBboxUsed(i) ? '已引用' : '引用' }}</span>
+                  <span class="mention-dot" :style="{ background: bboxTheme(bboxThemeIndex(bbox)).stroke }"></span>
+                  <span class="mention-name">框选区域{{ bbox.slot }}</span>
+                  <span class="mention-state">{{ isBboxUsed(bbox.slot) ? '已引用' : '引用' }}</span>
                 </button>
               </div>
               <div
@@ -386,6 +386,19 @@
             <button class="generate-btn" :disabled="!canSubmitInpaint" @click="confirmInpaint">
               <span>生成</span>
             </button>
+          </div>
+        </div>
+
+        <!-- 引用失效二级弹窗：内容标题 + 建议操作 + 尾部统一提示 -->
+        <div v-if="staleRefDialogOpen" class="sub-dialog-mask">
+          <div class="sub-dialog">
+            <div class="sub-dialog-title">提示词中有 {{ staleRefCount }} 个引用已被删除</div>
+            <div class="sub-dialog-text">建议重新引入对应框选区域；或修改提示词中对该框选区域的相关描述</div>
+            <div class="sub-dialog-note">如不处理，生成时引用将被忽略，但提示词中的文字描述仍可能影响生成结果。</div>
+            <div class="sub-dialog-actions">
+              <button class="sub-dialog-btn" @click="onStaleRefCancel">取消</button>
+              <button class="sub-dialog-btn primary" @click="onStaleRefConfirm">确认</button>
+            </div>
           </div>
         </div>
       </div>
@@ -636,7 +649,8 @@ const tempLine = ref(null)
 const strokeCommitted = ref(false) // 本次「按下—抬起」是否已有段落落盘（出界中断后仍只记一步历史）
 const selectionRect = ref(null)
 const selectionStart = ref({ x: 0, y: 0 })
-const bboxList = ref([]) // bbox 模式框选结果 [{ x, y, width, height }]
+const bboxList = ref([]) // bbox 模式框选结果 [{ x, y, width, height, slot, seq }]，slot 为固定编号位 1 / 2
+let bboxSeqCounter = 0 // 创建序号，只增不减：用于判断「最早创建的那个框」
 
 // 移动工具拖拽状态
 const dragStartPos = ref({ x: 0, y: 0 })
@@ -683,14 +697,20 @@ const BBOX_THEMES = [
   { stroke: '#3b9eff', soft: 'rgba(59, 158, 255, 0.14)' },
 ]
 const bboxTheme = (i) => BBOX_THEMES[i % BBOX_THEMES.length]
+// 编号位固定为 1 / 2，配色按编号位取，不随数组顺序变化
+const bboxThemeIndex = (bbox) => Math.max(0, Math.min(BBOX_THEMES.length - 1, (bbox && bbox.slot ? bbox.slot : 1) - 1))
 
 // 提示词输入框：富文本（contenteditable），支持用 @ 引用「框选区域N」
 // 引用以不可拆分的原子 chip 存在，提交时原位还原为 <bbox>x y x y</bbox> 文本
 const promptEditorRef = ref(null)
 const promptTokens = ref('') // chip 已还原为 <bbox> 标记的文本（Seedream 提交用）
-const promptUsedIds = ref([]) // 已被引用的框选区域下标
+const promptUsedIds = ref([]) // 提示词中已插入的引用编号（含失效引用）
 const mentionOpen = ref(false)
 const mentionQuery = ref('')
+// 引用失效态：编号位上没有框时，提示词里的引用标签转红并显示「引用已删除」（仍是标签，只是换了文案与配色）
+const staleRefSlots = ref([])
+const staleRefDialogOpen = ref(false)
+const staleRefCount = computed(() => staleRefSlots.value.length)
 
 // 是否为「坐标写进 prompt」类模型（当前仅 Seedream 5.0 Pro）
 // 依据：BytePlus 官方交互编辑指南 —— 坐标以 <bbox> 标记写进 prompt 提交，无独立坐标字段
@@ -707,7 +727,7 @@ const showMentionHint = computed(
   () => mentionEnabled.value && promptUsedIds.value.length === 0
 )
 
-const isBboxUsed = (i) => promptUsedIds.value.includes(String(i))
+const isBboxUsed = (slot) => promptUsedIds.value.includes(String(slot))
 const selectedModel = ref('')
 
 // ===== 提示词占位文案（按处理方式与模型给出）=====
@@ -1041,7 +1061,19 @@ watch(outpaintingPrompt, () => nextTick(autoResizeOutpaintingPrompt))
 // 切换扩图模型时输入框会重新挂载（智能扩图下不出现），按已输入内容重算高度
 watch(outpaintingPromptSupported, () => nextTick(autoResizeOutpaintingPrompt))
 
-// 解析提示词编辑器 → 纯文本 / 带 <bbox> 标记的文本 / 已引用的框选区域下标
+// 框的原图像素坐标 → 归一化 0~999
+// 官方口径（Seedream 5.0 pro 交互编辑指南）：x = round(x_px / width * 1000)，再 clamp 到 [0, 999]
+const bboxPixelsToNorm = (bbox, img) => {
+  const toNorm = (px, total) => Math.max(0, Math.min(999, Math.round((px / total) * 1000)))
+  return [
+    toNorm(bbox.x, img.originalWidth),
+    toNorm(bbox.y, img.originalHeight),
+    toNorm(bbox.x + bbox.width, img.originalWidth),
+    toNorm(bbox.y + bbox.height, img.originalHeight),
+  ]
+}
+
+// 解析提示词编辑器 → 纯文本 / 带 <bbox> 标记的文本 / 已插入的引用编号（含失效）
 const parsePromptEditor = () => {
   const el = promptEditorRef.value
   if (!el) return { plain: '', tokens: '', used: [] }
@@ -1056,10 +1088,18 @@ const parsePromptEditor = () => {
         return
       }
       if (n.nodeType !== 1) return
-      if (n.dataset && n.dataset.bboxChip !== undefined) {
+      if (n.dataset && n.dataset.bboxSlot !== undefined) {
+        const slot = Number(n.dataset.bboxSlot)
         plain += n.textContent
-        tokens += `<bbox>${n.dataset.x1} ${n.dataset.y1} ${n.dataset.x2} ${n.dataset.y2}</bbox>`
-        used.push(n.dataset.bboxChip)
+        // 引用按编号实时取当前框坐标：编号位上没有框（引用已失效）时不写坐标，只保留文字
+        const bbox = bboxList.value.find((b) => b.slot === slot)
+        if (bbox && currentEditingImage.value) {
+          const p = bboxPixelsToNorm(bbox, currentEditingImage.value)
+          tokens += `<bbox>${p[0]} ${p[1]} ${p[2]} ${p[3]}</bbox>`
+        } else {
+          tokens += n.textContent
+        }
+        used.push(String(slot))
         return
       }
       if (n.tagName === 'BR') {
@@ -1148,7 +1188,8 @@ const onPromptPaste = (e) => {
 }
 
 // 在当前光标处插入「框选区域N」原子 chip（contenteditable=false，整体选中 / 整体删除）
-const insertBboxChip = (bbox, i) => {
+// chip 只记编号位、不存坐标快照：编号位上的框被顶替后引用自动指向新框；编号位空了则转为失效态
+const insertBboxChip = (bbox) => {
   const img = currentEditingImage.value
   const sel = window.getSelection()
   if (!sel || !sel.rangeCount || !img) return
@@ -1157,16 +1198,9 @@ const insertBboxChip = (bbox, i) => {
   const chip = document.createElement('span')
   chip.className = 'bbox-chip'
   chip.contentEditable = 'false'
-  chip.dataset.bboxChip = String(i)
-  // 坐标快照：归一化 0~999，引用后再改框 / 换图也不会错位
-  // 官方口径（Seedream 5.0 pro 交互编辑指南）：x = round(x_px / width * 1000)，再 clamp 到 [0, 999]
-  const toNorm = (px, total) => Math.max(0, Math.min(999, Math.round((px / total) * 1000)))
-  chip.dataset.x1 = String(toNorm(bbox.x, img.originalWidth))
-  chip.dataset.y1 = String(toNorm(bbox.y, img.originalHeight))
-  chip.dataset.x2 = String(toNorm(bbox.x + bbox.width, img.originalWidth))
-  chip.dataset.y2 = String(toNorm(bbox.y + bbox.height, img.originalHeight))
-  chip.textContent = `框选区域${i + 1}`
-  chip.style.setProperty('--chip-color', bboxTheme(i).stroke)
+  chip.dataset.bboxSlot = String(bbox.slot)
+  chip.textContent = `框选区域${bbox.slot}`
+  chip.style.setProperty('--chip-color', bboxTheme(bboxThemeIndex(bbox)).stroke)
   const frag = document.createDocumentFragment()
   frag.appendChild(chip)
   frag.appendChild(document.createTextNode('\u00A0'))
@@ -1179,7 +1213,7 @@ const insertBboxChip = (bbox, i) => {
 }
 
 // 选中下拉项：先吃掉已输入的 @ 与查询词，再插入 chip
-const insertMention = (bbox, i) => {
+const insertMention = (bbox) => {
   const el = promptEditorRef.value
   if (!el) return
   el.focus()
@@ -1202,7 +1236,7 @@ const insertMention = (bbox, i) => {
       }
     }
   }
-  insertBboxChip(bbox, i)
+  insertBboxChip(bbox)
   mentionOpen.value = false
   mentionQuery.value = ''
   syncPromptFromEditor()
@@ -1213,9 +1247,33 @@ const insertMention = (bbox, i) => {
 const demoteBboxChips = () => {
   const el = promptEditorRef.value
   if (!el) return
-  el.querySelectorAll('[data-bbox-chip]').forEach((chip) => {
+  el.querySelectorAll('[data-bbox-slot]').forEach((chip) => {
     chip.parentNode.replaceChild(document.createTextNode(chip.textContent), chip)
   })
+  syncPromptFromEditor()
+}
+
+// 引用失效态刷新：画布上的框一变就重判每个引用标签
+// 编号位上有框 → 正常（并取该框当前配色）；编号位上没有框 → 红色失效态「引用已删除」
+// 同一个依据同时管「变红」与「恢复」：撤销把框还原、或新框占用该编号位，标签自动变回正常
+const refreshBboxChipState = () => {
+  const el = promptEditorRef.value
+  if (!el) return
+  const stale = []
+  el.querySelectorAll('[data-bbox-slot]').forEach((chip) => {
+    const slot = Number(chip.dataset.bboxSlot)
+    const bbox = bboxList.value.find((b) => b.slot === slot)
+    if (bbox) {
+      chip.textContent = `框选区域${slot}`
+      chip.classList.remove('is-stale')
+      chip.style.setProperty('--chip-color', bboxTheme(bboxThemeIndex(bbox)).stroke)
+    } else {
+      chip.textContent = '引用已删除'
+      chip.classList.add('is-stale')
+      stale.push(slot)
+    }
+  })
+  staleRefSlots.value = stale
   syncPromptFromEditor()
 }
 
@@ -1224,6 +1282,8 @@ const clearPromptEditor = () => {
   promptText.value = ''
   promptTokens.value = ''
   promptUsedIds.value = []
+  staleRefSlots.value = []
+  staleRefDialogOpen.value = false
   mentionOpen.value = false
   if (promptEditorRef.value) promptEditorRef.value.innerHTML = ''
 }
@@ -1232,6 +1292,9 @@ const clearPromptEditor = () => {
 watch(mentionEnabled, (on, was) => {
   if (was && !on) nextTick(demoteBboxChips)
 })
+
+// 画布上的框一变（落框 / 顶替 / 撤销 / 重做 / 清除），重判所有引用的有效性
+watch(() => bboxList.value, () => nextTick(refreshBboxChipState), { deep: true })
 
 // ===== 框选渲染配置 =====
 // 白底衬 + 彩色实线：任何图片底色下都可见，同时用颜色区分框 1 / 框 2
@@ -1628,6 +1691,7 @@ const MASK_ALPHA_THRESHOLD = 10
 // - GPT 系（gpt-image-2 / 2.5 Flare / 2.5 Sunburst）：mask 须 PNG 且带 alpha，alpha = 0 处为编辑区
 //   https://developers.openai.com/api/reference/resources/images/methods/edit
 // - Z-Image Turbo（fal）：黑白图，白色 = 待改区、黑色 = 保留区，与 GPT 系极性相反
+//   官方正文未说明极性；依据是官方示例素材 —— 示例蒙版为黑底白色区域，对应输出示例中该区域被重绘、其余保持原样
 //   https://fal.ai/docs/model-api-reference/image-generation-api/z-image-turbo-inpaint
 const isGptMaskModel = (model) => typeof model === 'string' && model.startsWith('gpt-image-2')
 
@@ -2025,7 +2089,14 @@ const handleMouseUp = () => {
       if (selectionRect.value && Math.abs(selectionRect.value.width) >= minLen && Math.abs(selectionRect.value.height) >= minLen) {
         // 单图最多 2 个框 —— 官方依据：阿里云百炼 wan2.7 文档 bbox_list「单张图片最多支持 2 个边界框」
         // （Seedream 5.0 pro 官方交互编辑指南未列数量上限，此处两者共用同一交互，故取交集的 2）
-        if (bboxList.value.length >= 2) bboxList.value.shift()
+        // 编号位固定为 1 / 2：有空位就补空位；两个都占用时移除最早创建的那个框，新框占用它的编号
+        const usedSlots = bboxList.value.map((b) => b.slot)
+        let slot = usedSlots.includes(1) ? (usedSlots.includes(2) ? 0 : 2) : 1
+        if (!slot) {
+          const oldest = bboxList.value.reduce((a, b) => ((b.seq || 0) < (a.seq || 0) ? b : a))
+          slot = oldest.slot
+          bboxList.value = bboxList.value.filter((b) => b !== oldest)
+        }
         // 局部坐标 == 原图绝对像素坐标，直接记录，提交时无需换算
         const imgW = currentEditingImage.value.originalWidth
         const imgH = currentEditingImage.value.originalHeight
@@ -2033,7 +2104,8 @@ const handleMouseUp = () => {
         const ry = Math.max(0, Math.min(selectionRect.value.y, selectionRect.value.y + selectionRect.value.height))
         const rw = Math.min(imgW - rx, Math.abs(selectionRect.value.width))
         const rh = Math.min(imgH - ry, Math.abs(selectionRect.value.height))
-        bboxList.value.push({ x: rx, y: ry, width: rw, height: rh })
+        bboxSeqCounter += 1
+        bboxList.value.push({ x: rx, y: ry, width: rw, height: rh, slot, seq: bboxSeqCounter })
         saveToHistory()
       }
     } else {
@@ -2335,8 +2407,27 @@ const getModelLabel = (modelValue, list) => {
 }
 
 // 确认局部重绘：生成一条记录，关闭弹窗
+// 生成入口：存在失效引用时先弹提示，确认后仍继续生成（不拦截生成）
 const confirmInpaint = () => {
   if (!canSubmitInpaint.value || !currentEditingImage.value) return
+  if (staleRefCount.value > 0) {
+    staleRefDialogOpen.value = true
+    return
+  }
+  doInpaint()
+}
+
+const onStaleRefConfirm = () => {
+  staleRefDialogOpen.value = false
+  doInpaint()
+}
+
+const onStaleRefCancel = () => {
+  staleRefDialogOpen.value = false
+}
+
+const doInpaint = () => {
+  if (!currentEditingImage.value) return
   const img = currentEditingImage.value
   // 合成 mask 后的结果图（原型：直接用原图占位，实际结果由后端返回）
   const resultImage = img.src
@@ -2626,5 +2717,10 @@ onBeforeUnmount(() => {
   vertical-align: baseline;
   white-space: nowrap;
   user-select: all;
+}
+
+.bbox-chip.is-stale {
+  background: rgba(226, 75, 74, 0.18);
+  color: #f09595;
 }
 </style>
