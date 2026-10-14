@@ -6,6 +6,15 @@ const routes = [
     path: '/',
     name: 'Canvas',
     component: () => import('@/views/canvas/index.vue')
+  },
+  {
+    path: '/config',
+    name: 'ParameterConfig',
+    component: () => import('@/views/parameter-config/index.vue')
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/'
   }
 ]
 

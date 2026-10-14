@@ -336,7 +336,7 @@ const clearModalPrompt = () => {
 <style scoped>
 .container {
   display: flex;
-  min-height: 100vh;
+  height: 100%;
   background: #0d0d0d;
 }
 
@@ -346,7 +346,7 @@ const clearModalPrompt = () => {
   border-right: 1px solid #2d2d2d;
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
   position: relative;
 }
 

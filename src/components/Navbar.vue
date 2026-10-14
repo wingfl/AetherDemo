@@ -18,7 +18,8 @@
 
 <script setup>
 const navItems = [
-  { path: '/', label: '参数配置', icon: '⚙️' }
+  { path: '/', label: '素材处理', icon: '🎨' },
+  { path: '/config', label: '参数配置', icon: '⚙️' }
 ]
 </script>
 
