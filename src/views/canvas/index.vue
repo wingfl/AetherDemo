@@ -13,6 +13,7 @@
           <select v-model="activeTool" class="tool-select">
             <option value="inpaint">局部重绘</option>
             <option value="outpaint">扩图</option>
+            <option value="layer">图层拆分</option>
           </select>
         </div>
 
@@ -22,6 +23,15 @@
           <select v-model="inpaintMode" class="tool-select">
             <option value="mask">涂抹</option>
             <option value="bbox">框选</option>
+          </select>
+        </div>
+
+        <!-- 处理方式（仅图层拆分：自动拆分直接产出，框选拆分借重绘画布画框） -->
+        <div v-if="activeTool === 'layer'" class="sidebar-section">
+          <div class="sidebar-section-title">处理方式</div>
+          <select v-model="layerMode" class="tool-select">
+            <option value="auto">自动拆分</option>
+            <option value="bbox">框选拆分</option>
           </select>
         </div>
 
@@ -65,6 +75,42 @@
               <div class="warning-line">{{ primaryImage.invalidReason }}</div>
             </div>
           </div>
+        </div>
+
+        <!-- 输出尺寸（仅图层拆分）：官方只给档位，不提供像素输入 -->
+        <div v-if="activeTool === 'layer'" class="sidebar-section">
+          <div class="sidebar-section-title">输出尺寸</div>
+          <div class="size-presets">
+            <button
+              v-for="s in LAYER_SIZES"
+              :key="s.value"
+              :class="{ active: layerSize === s.value }"
+              @click="layerSize = s.value"
+            >{{ s.label }}</button>
+          </div>
+        </div>
+
+        <!-- 输出格式（仅图层拆分）：只控底图格式，各图层恒为 PNG -->
+        <div v-if="activeTool === 'layer'" class="sidebar-section">
+          <div class="sidebar-section-title">输出格式</div>
+          <div class="size-presets">
+            <button
+              v-for="f in LAYER_FORMATS"
+              :key="f.value"
+              :class="{ active: layerFormat === f.value }"
+              @click="layerFormat = f.value"
+            >{{ f.label }}</button>
+          </div>
+        </div>
+
+        <!-- 提示词（仅图层拆分的自动拆分）：可不填，不填即自动全拆；框选拆分在画布弹窗内输入 -->
+        <div v-if="activeTool === 'layer' && layerMode === 'auto'" class="sidebar-section">
+          <div class="sidebar-section-title">提示词</div>
+          <textarea
+            v-model="layerPrompt"
+            class="layer-prompt-input"
+            placeholder="请输入提示词，指定要拆出的区域，可不填"
+          ></textarea>
         </div>
 
       </div>
@@ -137,8 +183,17 @@
                 </div>
               </div>
 
+              <!-- 下块：图层拆分——底图 + 各图层（仅展示） -->
+              <div v-if="record.tool === 'layer'" class="record-layers">
+                <div v-for="layer in record.layers" :key="layer.zIndex" class="record-layer-item">
+                  <span class="layer-thumb">
+                    <img :src="layer.src" :alt="layer.name" />
+                  </span>
+                </div>
+              </div>
+
               <!-- 下块：产出的图（含常驻处理中加载态） -->
-              <div class="record-bottom">
+              <div v-else class="record-bottom">
                 <div v-for="(img, i) in record.results" :key="i" class="record-result-item">
                   <img :src="img" :alt="`结果 ${i + 1}`" />
                 </div>
@@ -158,7 +213,7 @@
       <div class="modal-content">
         <!-- 弹窗标题 -->
         <div class="modal-header">
-          <span class="modal-title">局部重绘</span>
+          <span class="modal-title">{{ isLayerBboxEditing ? '图层拆分' : '局部重绘' }}</span>
           <span class="modal-model-tag">{{ inpaintMode === 'mask' ? '涂抹' : '框选' }} · {{ currentModelLabel }}</span>
           <button class="modal-close" @click="exitEditing">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -200,7 +255,7 @@
                     v-if="selectionRect"
                     :config="selectionRect"
                   />
-                  <!-- 框选：白底衬 + 彩色实线（框1 橙 / 框2 蓝），左上角带编号标签牌 -->
+                  <!-- 框选：白底衬 + 彩色实线（4 套色按编号位循环），左上角带编号牌（只写编号数字） -->
                   <template v-for="bbox in bboxList" :key="'bbox-'+bbox.slot">
                     <Rect :config="bboxBaseConfig(bbox, bboxThemeIndex(bbox))" />
                     <Rect :config="bboxStrokeConfig(bbox, bboxThemeIndex(bbox))" />
@@ -598,7 +653,7 @@ const canvasAreaRef = ref(null)
 const images = ref([])
 
 // 左侧边栏状态
-const activeTool = ref('inpaint') // 'inpaint' | 'outpaint'
+const activeTool = ref('layer') // 'inpaint' | 'outpaint' | 'layer'
 
 // 创作记录
 const records = ref([])
@@ -620,6 +675,10 @@ const startProcess = () => {
   if (index < 0) return
   if (activeTool.value === 'outpaint') {
     startOutpainting(index)
+  } else if (activeTool.value === 'layer') {
+    // 自动拆分不需要画布：直接产出记录；框选拆分借重绘画布画框
+    if (layerMode.value === 'bbox') startLayerBboxEditing(index)
+    else runLayerDecompose(index)
   } else {
     startEditing(index)
   }
@@ -689,16 +748,19 @@ const maskColorValue = computed(() => maskColor.value)
 // 新增：提示词、模型选择、AI参数弹窗（重绘/扩图均为单张操作，不提供张数选择）
 const promptText = ref('')
 
-// ===== 框选区域标签（编号 + 配色，单图最多 2 个框）=====
-// 上限 2 的官方依据：阿里云百炼 wan2.7 文档 bbox_list「单张图片最多支持 2 个边界框」
-// 配色仅作显示层区分（框线 + 标签 + 提示词 chip 三处同色），不进入提交数据；提交数据只有坐标
+// ===== 框选区域标签（编号 + 配色）=====
+// 框数上限：局部重绘 2（Wan 2.7 bbox_list「单张图片最多支持 2 个边界框」）；图层拆分 16（对齐官方图层输出上限）
+// 配色只作显示层区分（框线 + 编号牌 + 提示词 chip 三处同色），不进入提交数据；提交数据只有坐标
+// 备 4 套色（橙 / 蓝 / 绿 / 紫），编号位按 4 套循环复用：色数少于框数时相邻框不易混
 const BBOX_THEMES = [
   { stroke: '#ff6b35', soft: 'rgba(255, 107, 53, 0.14)' },
   { stroke: '#3b9eff', soft: 'rgba(59, 158, 255, 0.14)' },
+  { stroke: '#22c55e', soft: 'rgba(34, 197, 94, 0.14)' },
+  { stroke: '#a855f7', soft: 'rgba(168, 85, 247, 0.14)' },
 ]
 const bboxTheme = (i) => BBOX_THEMES[i % BBOX_THEMES.length]
-// 编号位固定为 1 / 2，配色按编号位取，不随数组顺序变化
-const bboxThemeIndex = (bbox) => Math.max(0, Math.min(BBOX_THEMES.length - 1, (bbox && bbox.slot ? bbox.slot : 1) - 1))
+// 配色按编号位取（1 → 橙、2 → 蓝、3 → 绿、4 → 紫，之后循环），不随数组顺序变化
+const bboxThemeIndex = (bbox) => ((bbox && bbox.slot ? bbox.slot : 1) - 1)
 
 // 提示词输入框：富文本（contenteditable），支持用 @ 引用「框选区域N」
 // 引用以不可拆分的原子 chip 存在，提交时原位还原为 <bbox>x y x y</bbox> 文本
@@ -737,6 +799,10 @@ const selectedModel = ref('')
 // 涂抹两个链路（GPT 系 / Z-Image Turbo）口径一致；
 // 框选仅 Seedream 需要用户在提示词中引用框（Wan 2.7 坐标走独立字段、不做位置指代），故只在 Seedream 下带引用提示
 const inpaintPromptPlaceholder = computed(() => {
+  // 图层拆分·框选拆分：占位只教「怎么输入」，不写死具体对象与数量（用 @引用 编号，不写 <bbox> 坐标）
+  if (isLayerBboxEditing.value) {
+    return '输入 @ 引用画布上的框选区域，指定要拆出的内容'
+  }
   if (inpaintMode.value === 'mask') return '请输入提示词，描述涂抹区域的编辑效果'
   return isSeedreamModel.value
     ? '请输入提示词，描述框选区域的编辑效果，输入 @ 引用区域'
@@ -862,8 +928,59 @@ const modelOptionsForMode = computed(() => {
   return modelOptions.value.filter(m => m.mode === inpaintMode.value)
 })
 
-// 默认模型：涂抹组第一个（gpt-image-2）；扩图组第一个（gpt-image-2）
-selectedModel.value = modelOptionsForMode.value[0]?.value || ''
+// ===== 图层拆分（Seedream 5.0 Pro 的 layer_decomposition 能力）=====
+// 官方：POST /images/generations + layer_decomposition=true；输入只能 1 张、格式仅 png/jpeg、
+// 单张 ≤30MB、宽高比 1/16~16、总像素 512×512~6000×6000；size 只接受档位、不接受像素；
+// 输出 1 张底图 + N 个图层（z_index=0 为底图），图层恒为 PNG
+const layerModelOptions = ref([
+  { value: 'doubao-seedream-5-0-pro', label: 'Doubao Seedream 5.0 Pro' },
+  { value: 'doubao-seedream-5-0-pro-oversea', label: '海外 Doubao Seedream 5.0 Pro' },
+])
+
+// 默认工具是图层拆分，默认模型取图层组的第一个；切到重绘 / 扩图时由 watch(activeTool) 重置
+selectedModel.value = layerModelOptions.value[0]?.value || ''
+
+// 图层拆分的上传约束与重绘 / 扩图不同（格式只有 png/jpeg，且有总像素下限），单独一套
+const LAYER_REQUIREMENTS = {
+  format: 'PNG / JPEG',
+  size: '总像素 512×512~6000×6000，宽高比 1/16~16',
+  fileSize: '≤ 30MB',
+  limits: {
+    ext: ['png', 'jpg', 'jpeg'],
+    maxSizeMB: 30,
+    ratio: { min: 1 / 16, max: 16 },
+    pixels: { min: 512 * 512, max: 6000 * 6000 },
+  },
+}
+
+// 输出尺寸档位：官方只给档位（auto 默认 / 1K / 1.5K / 2K），不给像素
+const LAYER_SIZES = [
+  { value: 'auto', label: '自动' },
+  { value: '1K', label: '1K' },
+  { value: '1.5K', label: '1.5K' },
+  { value: '2K', label: '2K' },
+]
+// 输出格式：只控底图格式，各图层恒为 PNG（官方请求体示例出现过 png 与 jpeg）
+const LAYER_FORMATS = [
+  { value: 'png', label: 'PNG' },
+  { value: 'jpeg', label: 'JPEG' },
+]
+const layerMode = ref('auto') // 'auto' 自动拆分 | 'bbox' 框选拆分（借重绘画布画框）
+const layerSize = ref('auto')
+const layerFormat = ref('png')
+const layerPrompt = ref('')
+
+// 框选拆分的框数上限：官方对「框的数量」无单独上限，这里对齐官方「图层最多 16 个」的输出上限
+// （局部重绘仍为 2 —— 依据 Wan 2.7 bbox_list「单张图片最多支持 2 个边界框」）
+const LAYER_BBOX_MAX = 16
+
+// 原型占位：真实图层图与图层元数据由后端返回；这里固定产出 3 个图层 + 1 张底图
+// 坐标给两套（归一化 0~1000 与绝对像素），与官方 bounding_box 的两种形态一致
+const LAYER_MOCK_BOXES = [
+  [0, 0, 1000, 420],
+  [180, 300, 820, 1000],
+  [300, 420, 700, 900],
+]
 
 // ===== 扩图相关状态 =====
 const outpaintingIndex = ref(null)
@@ -925,6 +1042,7 @@ const currentModelValue = computed({
 })
 
 const currentModelOptions = computed(() => {
+  if (activeTool.value === 'layer') return layerModelOptions.value
   return activeTool.value === 'outpaint' ? outpaintingModelOptions.value : modelOptionsForMode.value
 })
 
@@ -934,6 +1052,7 @@ const currentModelLabel = computed(() => {
 })
 
 const currentRequirement = computed(() => {
+  if (activeTool.value === 'layer') return LAYER_REQUIREMENTS
   const key = REQ_KEY_BY_MODEL[currentModelValue.value]
   return key ? IMAGE_REQUIREMENTS[key] : null
 })
@@ -950,9 +1069,11 @@ const DIMS_TEXT = {
 const currentRequirementText = computed(() => {
   const req = currentRequirement.value
   if (!req) return ''
-  const key = REQ_KEY_BY_MODEL[currentModelValue.value]
+  // 图层拆分的尺寸段是「总像素 + 宽高比」，与重绘模型的紧凑尺寸写法不同，单独取
+  const dims = activeTool.value === 'layer'
+    ? req.size
+    : (DIMS_TEXT[REQ_KEY_BY_MODEL[currentModelValue.value]] || req.size)
   const formats = (req.format || '').replace(/\s*\/\s*/g, '/')
-  const dims = req.size ? (DIMS_TEXT[key] || req.size) : ''
   const fileSize = (req.fileSize || '').replace(/^≤ /, '单张 ≤ ')
   const info = [formats ? `支持 ${formats}` : '', fileSize].filter(Boolean).join('，')
   return dims ? `${dims}；${info}` : info
@@ -1016,8 +1137,13 @@ watch(currentModelValue, () => {
   revalidateAll()
   expandPercent.value = null
 })
-// 切换工具 → 重校验
+// 切换工具 → 重校验，并把模型重置为该组第一个（三个工具共用同一个模型下拉位）
 watch(activeTool, () => {
+  if (activeTool.value === 'layer') {
+    selectedModel.value = layerModelOptions.value[0]?.value || ''
+  } else if (activeTool.value === 'inpaint') {
+    selectedModel.value = modelOptionsForMode.value[0]?.value || ''
+  }
   revalidateAll()
 })
 
@@ -1038,7 +1164,10 @@ watch(inpaintMode, () => {
   saveToHistory()
   redrawMaskCanvas()
   selectionRect.value = null
-  selectedModel.value = modelOptionsForMode.value.length > 0 ? modelOptionsForMode.value[0].value : ''
+  // 处理方式只在局部重绘下驱动模型；图层拆分借框选模式时保持图层组模型
+  if (activeTool.value === 'inpaint') {
+    selectedModel.value = modelOptionsForMode.value.length > 0 ? modelOptionsForMode.value[0].value : ''
+  }
   if (inpaintMode.value === 'bbox') setTool('select')
   else if (inpaintMode.value === 'mask') setTool('brush')
 })
@@ -1302,7 +1431,7 @@ watch(mentionSupported, (on, was) => {
 watch(() => bboxList.value, () => nextTick(refreshBboxChipState), { deep: true })
 
 // ===== 框选渲染配置 =====
-// 白底衬 + 彩色实线：任何图片底色下都可见，同时用颜色区分框 1 / 框 2
+// 白底衬 + 彩色实线：任何图片底色下都可见，颜色按编号位取（4 套循环），编号牌只写编号数字
 const bboxBaseConfig = (bbox, i) => ({
   x: bbox.x, y: bbox.y,
   width: bbox.width, height: bbox.height,
@@ -1316,17 +1445,19 @@ const bboxStrokeConfig = (bbox, i) => ({
   stroke: bboxTheme(i).stroke, strokeWidth: 2 / scale.value,
   listening: false,
 })
+// 编号牌只写编号数字（不写「框选区域」四字），牌宽随位数自适应：一位数 22px、两位数 30px
+const bboxTagWidth = (bbox) => (14 + String((bbox && bbox.slot) || 1).length * 8) / scale.value
 const bboxTagBgConfig = (bbox, i) => ({
   x: bbox.x, y: bbox.y - 22 / scale.value,
-  width: 74 / scale.value, height: 18 / scale.value,
+  width: bboxTagWidth(bbox), height: 18 / scale.value,
   fill: bboxTheme(i).stroke,
   cornerRadius: 4 / scale.value,
   listening: false,
 })
-const bboxTagTextConfig = (bbox, i) => ({
+const bboxTagTextConfig = (bbox) => ({
   x: bbox.x, y: bbox.y - 22 / scale.value,
-  width: 74 / scale.value, height: 18 / scale.value,
-  text: `框选区域${i + 1}`,
+  width: bboxTagWidth(bbox), height: 18 / scale.value,
+  text: String(bbox.slot),
   fontSize: 11 / scale.value,
   fontFamily: 'system-ui, sans-serif',
   fill: '#ffffff',
@@ -1338,6 +1469,9 @@ const bboxTagTextConfig = (bbox, i) => ({
 const currentEditingImage = computed(() => {
   return currentEditingIndex.value !== null ? images.value[currentEditingIndex.value] : null
 })
+
+// 当前画布会话是否服务于「图层拆分 · 框选拆分」（复用重绘画布的框选模式）
+const isLayerBboxEditing = computed(() => activeTool.value === 'layer' && currentEditingIndex.value !== null)
 
 // 是否存在涂抹内容（涂抹：有画笔线条；框选：有框选结果）
 const hasInputContent = computed(() => {
@@ -1353,6 +1487,8 @@ const hasInputContent = computed(() => {
 //   —— Wan 2.7 不适用（坐标走独立 bbox_list 字段）
 const canSubmitInpaint = computed(() => {
   if (!hasInputContent.value) return false
+  // 图层拆分 · 框选：坐标靠提示词里的 <bbox> 定位，文字可留空，但必须引用框
+  if (isLayerBboxEditing.value) return promptUsedIds.value.length > 0
   if (promptText.value.trim().length === 0) return false
   if (mentionEnabled.value) return promptUsedIds.value.length > 0
   return true
@@ -2092,11 +2228,14 @@ const handleMouseUp = () => {
       // 最小框选尺寸按「屏幕 5px」折算到局部坐标（局部坐标是原图像素，缩放后阈值需随之变化）
       const minLen = 5 / scale.value
       if (selectionRect.value && Math.abs(selectionRect.value.width) >= minLen && Math.abs(selectionRect.value.height) >= minLen) {
-        // 单图最多 2 个框 —— 官方依据：阿里云百炼 wan2.7 文档 bbox_list「单张图片最多支持 2 个边界框」
-        // （Seedream 5.0 pro 官方交互编辑指南未列数量上限，此处两者共用同一交互，故取交集的 2）
-        // 编号位固定为 1 / 2：有空位就补空位；两个都占用时移除最早创建的那个框，新框占用它的编号
+        // 框数上限：局部重绘 2（Wan 2.7 bbox_list 上限）；图层拆分·框选拆分 16（对齐官方图层输出上限）
+        // 编号位 1..N：有空位就补空位；全占满时移除最早创建的那个框，新框占用它的编号
+        const maxSlots = isLayerBboxEditing.value ? LAYER_BBOX_MAX : 2
         const usedSlots = bboxList.value.map((b) => b.slot)
-        let slot = usedSlots.includes(1) ? (usedSlots.includes(2) ? 0 : 2) : 1
+        let slot = 0
+        for (let s = 1; s <= maxSlots; s++) {
+          if (!usedSlots.includes(s)) { slot = s; break }
+        }
         if (!slot) {
           const oldest = bboxList.value.reduce((a, b) => ((b.seq || 0) < (a.seq || 0) ? b : a))
           slot = oldest.slot
@@ -2355,6 +2494,15 @@ const deleteImage = (index) => {
   images.value.splice(index, 1)
 }
 
+// 图层拆分 · 框选拆分：借重绘画布的框选模式（画框 + @ 引用），产出图层拆分记录
+// 处理方式先切到 bbox 让画布进框选模式；退出时在 exitEditing 里还原
+let layerSavedInpaintMode = 'mask'
+const startLayerBboxEditing = (index) => {
+  layerSavedInpaintMode = inpaintMode.value
+  inpaintMode.value = 'bbox'
+  startEditing(index)
+}
+
 const startEditing = (index) => {
   currentEditingIndex.value = index
   currentLines.value = JSON.parse(JSON.stringify(images.value[index].lines || []))
@@ -2400,6 +2548,8 @@ const exitEditing = () => {
   maskCtx.value = null
   tempLine.value = null
   clearPromptEditor()
+  // 图层拆分借用了画布的框选模式，退出时把局部重绘的处理方式还原（放在清理之后，避免带着空画布重绘）
+  if (activeTool.value === 'layer') inpaintMode.value = layerSavedInpaintMode
 }
 
 // 生成本次处理耗时文案（原型：先给固定值占位，实际由后端返回总耗时）
@@ -2434,6 +2584,16 @@ const onStaleRefCancel = () => {
 const doInpaint = () => {
   if (!currentEditingImage.value) return
   const img = currentEditingImage.value
+  if (isLayerBboxEditing.value) {
+    // 图层拆分 · 框选：底图 + 每个框各一个图层；提示词取带 <bbox> 的提交文本
+    const pixelBoxes = bboxList.value
+      .slice()
+      .sort((a, b) => (a.slot || 0) - (b.slot || 0))
+      .map(b => [b.x, b.y, b.x + b.width, b.y + b.height])
+    buildLayerRecord({ img, pixelBoxes, prompt: promptTokens.value })
+    exitEditing()
+    return
+  }
   // 合成 mask 后的结果图（原型：直接用原图占位，实际结果由后端返回）
   const resultImage = img.src
   records.value.unshift({
@@ -2449,6 +2609,75 @@ const doInpaint = () => {
     results: [resultImage],
   })
   exitEditing()
+}
+
+// 图层拆分记录的组装：底图 + 各图层（官方无部分成功，记录只有成功 / 失败两态）
+// 原型：真实图层图由后端返回；这里按 bounding_box 从原图裁出该区域、输出 PNG，
+// 让记录里的图层接近官方产出的形态（图层恒为 PNG，底图格式随 output_format）
+const cropToPngDataUrl = (el, sx, sy, sw, sh) => {
+  const canvas = document.createElement('canvas')
+  canvas.width = sw
+  canvas.height = sh
+  canvas.getContext('2d').drawImage(el, sx, sy, sw, sh, 0, 0, sw, sh)
+  return canvas.toDataURL('image/png')
+}
+
+const buildLayerRecord = ({ img, pixelBoxes, prompt }) => {
+  const el = new window.Image()
+  el.onload = () => {
+    const layers = [{
+      zIndex: 0,
+      name: '底图',
+      // bounding_box 两套坐标：归一化 0~1000 与绝对像素 [left, top, right, bottom]
+      bboxNorm: [0, 0, 1000, 1000],
+      bboxAbsolute: [0, 0, el.width, el.height],
+      bboxText: `0, 0, ${el.width}, ${el.height}`,
+      src: img.src,
+    }]
+    pixelBoxes.forEach(([left, top, right, bottom], i) => {
+      const width = Math.max(1, right - left)
+      const height = Math.max(1, bottom - top)
+      layers.push({
+        zIndex: i + 1,
+        name: `图层 ${i + 1}`,
+        bboxNorm: [
+          Math.round(left / el.width * 1000),
+          Math.round(top / el.height * 1000),
+          Math.round(right / el.width * 1000),
+          Math.round(bottom / el.height * 1000),
+        ],
+        bboxAbsolute: [left, top, right, bottom],
+        bboxText: `${left}, ${top}, ${right}, ${bottom}`,
+        src: cropToPngDataUrl(el, left, top, width, height),
+      })
+    })
+    records.value.unshift({
+      id: ++recordIdCounter,
+      category: '素材处理',
+      toolLabel: '图层拆分',
+      tool: 'layer',
+      model: getModelLabel(selectedModel.value, layerModelOptions),
+      size: layerSize.value === 'auto' ? '自动' : layerSize.value,
+      duration: formatDuration(),
+      original: img.src,
+      prompt: prompt || '',
+      layers,
+    })
+  }
+  el.src = img.src
+}
+
+// 自动拆分：不画框，直接产出（原型固定 3 个占位图层，真实图层由后端返回）
+const runLayerDecompose = (index) => {
+  const img = images.value[index]
+  if (!img) return
+  const pixelBoxes = LAYER_MOCK_BOXES.map(([x1, y1, x2, y2]) => ([
+    Math.round(x1 / 1000 * img.originalWidth),
+    Math.round(y1 / 1000 * img.originalHeight),
+    Math.round(x2 / 1000 * img.originalWidth),
+    Math.round(y2 / 1000 * img.originalHeight),
+  ]))
+  buildLayerRecord({ img, pixelBoxes, prompt: layerPrompt.value })
 }
 
 // 确认扩图：生成一条记录，关闭弹窗
