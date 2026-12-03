@@ -40,7 +40,6 @@ src/
   utils/axios.js                        axios 封装
   App.vue / main.js                     根组件 / 入口
 docs/                                   验收清单、反馈表单设计、official/ 上游官方文档
-模型生成图格式调研.md                  各模型 output_format / 压缩参数核实表（根目录）
 Aether生图-模型参数表.json             29 个生图模型 / 68 个「模型×模式」组合的参数口径表（根目录）
 ```
 
@@ -109,7 +108,6 @@ Aether生图-模型参数表.json             29 个生图模型 / 68 个「模�
 |---|---|---|
 | `docs/重绘与扩图-验收清单.md` | 重绘/扩图 30 条验收清单，按界面走一遍即可覆盖；demo 不出真图 | 验收、核对交互是否符合预期时 |
 | `docs/Aether-反馈表单设计.md` | 需求反馈表单设计稿（5 题 + 投放策略） | 做用户反馈收集相关时 |
-| `模型生成图格式调研.md`（根目录） | 各供应商 `output_format` / 压缩参数核实表 | 涉及生成图文件格式、参数透传时 |
 | `Aether生图-模型参数表.json`（根目录） | 29 个模型 / 68 个「模型×模式」组合的参数口径表（含 `catalog_row_id`） | 核对生图模型能力、参考图上限、尺寸档与特性时 |
 | `docs/official/` | 上游官方 API 文档（OpenAI images、Seedream 交互编辑、fal z-image inpaint） | 需要核对上游参数口径时 |
 
