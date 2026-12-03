@@ -50,7 +50,7 @@
           <div class="config-section" v-if="selectedModel.maxReferences > 0">
             <div class="section-title">
               参考图
-              <span class="reference-count"
+              <span class="reference-count" :class="{ 'is-over': imageRefOverLimit }"
                 >{{ referenceImages.length }}/{{ selectedModel.maxReferences }}</span
               >
             </div>
@@ -60,25 +60,35 @@
                 {{
                   selectedModel.maxReferences
                 }}
-                张，可从右侧会话/历史缩略图拖入复用）；在提示词中输入 @ 可引用已上传的图。
+                张，可从右侧会话/历史缩略图拖入复用）；可拖动缩略图调整顺序、点 ↻ 覆盖上传；在提示词中输入 @ 可引用已上传的图。
               </p>
               <div class="reference-grid">
                 <div
                   v-for="(img, index) in referenceImages"
-                  :key="index"
+                  :key="img.src + index"
                   class="reference-item"
+                  :class="{
+                    inactive: index >= selectedModel.maxReferences,
+                    dragging: dragState.list === 'image' && dragState.index === index,
+                  }"
+                  draggable="true"
+                  @dragstart="onRefDragStart($event, 'image', index)"
+                  @dragend="onRefDragEnd"
                   @mouseenter="showPreview(index)"
                   @mouseleave="hidePreview"
                   @mousemove="updatePreviewPosition"
                 >
-                  <img :src="img.src" :alt="`参考图${index + 1}`" class="reference-image" />
+                  <img :src="img.src" :alt="`参考图${index + 1}`" class="reference-image" draggable="false" />
                   <span class="reference-name">参考图{{ index + 1 }}</span>
+                  <button class="replace-ref-btn" title="覆盖上传" @click.stop="openImageUpload(index)">
+                    ↻
+                  </button>
                   <button class="remove-btn" @click.stop="removeReference(index)">×</button>
                 </div>
                 <div
                   v-if="referenceImages.length < selectedModel.maxReferences"
                   class="reference-item add-reference-box"
-                  @click="openImageUpload"
+                  @click="openImageUpload()"
                 >
                   <span class="add-icon">+</span>
                 </div>
@@ -86,6 +96,10 @@
               <div v-if="previewImage" class="preview-tooltip">
                 <img :src="previewImage" class="preview-img" />
               </div>
+            </div>
+            <!-- 超限提示：超出部分保留但不参与生成 -->
+            <div v-if="imageRefOverLimit" class="model-status-tip warning">
+              当前模型图片超出上限（{{ selectedModel.maxReferences }} 张）。超出部分已保留，暂不参与生成。切换回支持更多参考图的模型后将自动恢复。
             </div>
           </div>
           <div class="config-section" v-else>
@@ -118,6 +132,7 @@
               <div
                 v-if="showReferenceSuggestions && referenceImages.length > 0 && !showExpandModal"
                 class="reference-suggestions"
+                :style="suggestionStyle"
               >
                 <div
                   v-for="(img, index) in referenceImages"
@@ -294,46 +309,86 @@
               <div class="frame-media-grid" @dragover.prevent @drop="handleMultiRefDrop">
                 <div
                   v-for="(media, idx) in multiRefMedia"
-                  :key="idx"
+                  :key="media.src + idx"
                   class="ref-media-item"
+                  :class="{
+                    inactive: mediaInactive(idx),
+                    dragging: dragState.list === 'media' && dragState.index === idx,
+                  }"
+                  draggable="true"
+                  @dragstart="onRefDragStart($event, 'media', idx)"
+                  @dragend="onRefDragEnd"
                   @mouseenter="(e) => showMediaPreview(media, e)"
                   @mouseleave="hideMediaPreview"
                   @mousemove="updateMediaPreviewPos"
                 >
-                  <img v-if="media.type === 'image'" :src="media.src" class="ref-media-thumb" />
-                  <video v-else :src="media.src" class="ref-media-thumb" muted playsinline />
+                  <img v-if="media.type === 'image'" :src="media.src" class="ref-media-thumb" draggable="false" />
+                  <video v-else :src="media.src" class="ref-media-thumb" muted playsinline draggable="false" />
                   <span class="ref-media-badge" :class="media.type">
                     <svg v-if="media.type === 'video'" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     <svg v-else width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
                   </span>
                   <span class="ref-media-name">{{ media.type === 'image' ? '参考图' : '参考视频' }}{{ multiRefMedia.filter((m, j) => m.type === media.type && j <= idx).length }}</span>
+                  <button class="replace-ref-btn" title="覆盖上传" @click.stop="openMultiRefUpload(idx)">↻</button>
                   <button class="frame-remove-btn" @click.stop="removeMultiRefMedia(idx)">×</button>
                 </div>
-                <div v-if="canAddMoreMultiRef()" class="ref-media-item add-media-box" @click="openMultiRefUpload">
+                <div v-if="canAddMoreMultiRef()" class="ref-media-item add-media-box" @click="openMultiRefUpload()">
                   <span class="add-icon">+</span>
                   <span class="add-label">添加图片/视频</span>
                 </div>
               </div>
+              <!-- 超限提示：超出部分保留但不参与生成 -->
+              <div v-if="mediaOverLimit" class="model-status-tip warning">
+                当前模型{{ mediaOverLimitText }}超出上限。超出部分已保留，暂不参与生成。切换回支持更多参考图/视频的模型后将自动恢复。
+              </div>
 
-              <!-- 参考音频 — 多参考Tab内 -->
-              <div class="section-title" style="margin-top: 14px;">
-                参考音频（可选）
-                <span class="reference-count">{{ audioRef ? 1 : 0 }}/1</span>
-              </div>
-              <div class="audio-ref-section" @dragover.prevent @drop="handleAudioDrop">
-                <p class="audio-ref-desc">须与至少 1 张参考图或 1 个参考视频同时使用（不可仅音频）。格式：MP3 / WAV / M4A / AAC / FLAC / OGG；单文件 ≤ 20 MB。</p>
-                <div v-if="audioRef" class="audio-ref-item">
-                  <span class="audio-ref-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                  </span>
-                  <span class="audio-ref-name">{{ audioRef.name }}</span>
-                  <button class="audio-remove-btn" @click="removeAudioRef">×</button>
+              <!-- 参考音频 — 多参考Tab内；仅官方支持音频输入的模型展示（能力与校验口径见 VIDEO_AUDIO_CAPS） -->
+              <template v-if="showAudioRef">
+                <div class="section-title" style="margin-top: 14px;">
+                  参考音频（可选）
+                  <span class="reference-count" :class="{ 'is-over': audioOverLimit }">{{ audioRefs.length }}/{{ MAX_AUDIO_REFS }}</span>
                 </div>
-                <div v-else class="audio-ref-upload" @click="openAudioUpload">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                  <span>点击或拖放添加音频；与参考图一并提交</span>
+                <div class="audio-ref-section" @dragover.prevent @drop="handleAudioDrop">
+                  <p class="audio-ref-desc">{{ audioDesc }}</p>
+                  <div class="audio-ref-list">
+                    <div
+                      v-for="(audio, idx) in audioRefs"
+                      :key="audio.src + idx"
+                      class="audio-ref-chip"
+                      :class="{
+                        playing: playingAudioIndex === idx,
+                        'is-over': idx >= MAX_AUDIO_REFS,
+                        dragging: dragState.list === 'audio' && dragState.index === idx,
+                      }"
+                      draggable="true"
+                      @dragstart="onRefDragStart($event, 'audio', idx)"
+                      @dragend="onRefDragEnd"
+                    >
+                      <button
+                        class="audio-play-btn"
+                        :title="playingAudioIndex === idx ? '暂停' : '试听'"
+                        @click.stop="toggleAudioPlay(idx)"
+                      >
+                        <svg v-if="playingAudioIndex === idx" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                        <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                      </button>
+                      <span class="audio-ref-name" :title="audio.name">{{ audio.name }}</span>
+                      <span class="audio-ref-tag">音频{{ idx + 1 }}</span>
+                      <button class="replace-ref-btn" title="覆盖上传" @click.stop="openAudioUpload(idx)">↻</button>
+                      <button class="audio-remove-btn" title="移除" @click.stop="removeAudioRef(idx)">×</button>
+                    </div>
+                    <div v-if="audioRefs.length < MAX_AUDIO_REFS" class="audio-ref-add" @click="openAudioUpload()">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                      <span>添加音频</span>
+                    </div>
+                  </div>
+                  <p v-if="audioError" class="audio-ref-error">{{ audioError }}</p>
+                  <p v-else-if="audioOverLimit" class="audio-ref-warn">
+                    当前模型音频超出上限（最多 {{ MAX_AUDIO_REFS }} 条）。超出部分已保留，暂不参与生成。切换回支持更多参考音频的模型后将自动恢复。
+                  </p>
+                  <p v-else-if="audioNeedsVisual" class="audio-ref-error">参考音频须与至少 1 张参考图或 1 个参考视频同时使用（不可仅音频）</p>
                 </div>
-              </div>
+              </template>
             </div>
           </div>
 
@@ -344,7 +399,7 @@
               <div
                 contenteditable="true"
                 class="prompt-editor video-prompt-editor"
-                :placeholder="frameMode === 'multi' ? '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；输入 @ 可引用已上传的参考图或参考视频。' : '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；无需参考帧。'"
+                :placeholder="frameMode === 'multi' ? '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；输入 @ 可引用已上传的参考图、参考视频或参考音频。' : '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；无需参考帧。'"
                 @input="handleVideoPromptInput"
                 @keydown="handleVideoPromptKeydown"
                 @keyup="handleVideoPromptKeyup"
@@ -361,6 +416,7 @@
               <div
                 v-if="frameMode === 'multi' && showVideoRefSuggestions && allVideoRefMedia.length > 0"
                 class="reference-suggestions video-ref-suggestions"
+                :style="suggestionStyle"
               >
                 <div
                   v-for="(media, index) in allVideoRefMedia"
@@ -372,7 +428,8 @@
                   @mousemove="updatePreviewPosition"
                 >
                   <img v-if="media.type === 'image'" :src="media.src" class="suggestion-image" />
-                  <video v-else :src="media.src" class="suggestion-image" muted />
+                  <video v-else-if="media.type === 'video'" :src="media.src" class="suggestion-image" muted />
+                  <span v-else class="suggestion-audio-icon">♪</span>
                   <span class="suggestion-name">{{ media.label }}</span>
                 </div>
               </div>
@@ -672,9 +729,9 @@
               draggable="true"
               @dragstart="(e) => handleGalleryDragStart(e, item)"
             >
-              <img v-if="item.type !== 'video'" :src="item.src" :alt="item.title" class="gallery-image" />
+              <img v-if="item.type !== 'video'" :src="item.src" :alt="item.title" class="gallery-image" draggable="false" />
               <div v-else class="gallery-video-thumb">
-                <video :src="item.src" class="gallery-video-preview" muted preload="metadata" />
+                <video :src="item.src" class="gallery-video-preview" muted preload="metadata" draggable="false" />
                 <div class="gallery-video-overlay">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
                 </div>
@@ -730,6 +787,7 @@
             <div
               v-if="showReferenceSuggestions && referenceImages.length > 0"
               class="reference-suggestions"
+              :style="suggestionStyle"
             >
               <div
                 v-for="(img, index) in referenceImages"
@@ -798,7 +856,7 @@
             <div
               contenteditable="true"
               class="prompt-editor expand-video-editor"
-              :placeholder="frameMode === 'multi' ? '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；输入 @ 可引用已上传的参考图或参考视频。' : '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；无需参考帧。'"
+              :placeholder="frameMode === 'multi' ? '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；输入 @ 可引用已上传的参考图、参考视频或参考音频。' : '文生视频：描述镜头与主体动态、场景与节奏（运镜、时长感）；无需参考帧。'"
               @input="(e) => handleVideoPromptInput(e, 'expand')"
               @keydown="(e) => handleVideoPromptKeydown(e, 'expand')"
               @keyup="(e) => handleVideoPromptKeyup(e, 'expand')"
@@ -807,6 +865,7 @@
             <div
               v-if="frameMode === 'multi' && showExpandVideoRefSuggestions && allVideoRefMedia.length > 0"
               class="reference-suggestions video-ref-suggestions"
+              :style="suggestionStyle"
             >
               <div
                 v-for="(media, index) in allVideoRefMedia"
@@ -818,7 +877,8 @@
                 @mousemove="updatePreviewPosition"
               >
                 <img v-if="media.type === 'image'" :src="media.src" class="suggestion-image" />
-                <video v-else :src="media.src" class="suggestion-image" muted />
+                <video v-else-if="media.type === 'video'" :src="media.src" class="suggestion-image" muted />
+                <span v-else class="suggestion-audio-icon">♪</span>
                 <span class="suggestion-name">{{ media.label }}</span>
               </div>
             </div>
@@ -868,7 +928,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, onUnmounted } from 'vue';
+import { reactive, ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import ceshiImage from '@/assets/images/ceshi.png';
 import ceshi2Image from '@/assets/images/ceshi2.png';
 import ceshi3Mp4 from '@/assets/images/ceshi3.mp4';
@@ -954,7 +1014,6 @@ const models = [
   // ---- Z-Image ----
   { id: 29, model: 'z-image-turbo', name: 'Z-Image Turbo', maxReferences: 0, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: false, resolutions: ['1K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, note: '262,144~4,194,304 px；单边 ≤2048；常用 1024*1024 / 832*1248 / 1248*832 / 864*1152 / 1152*864 / 720*1280 / 1280*720 / 1344*576' },
 ];
-];
 
 // ========== 视频生成模型 ==========
 const videoModels = [
@@ -979,6 +1038,18 @@ const videoModels = [
 
 const selectedModel = ref(models.find((m) => m.model === 'wan2.7-image-pro') || models[0]);
 const selectedVideoModel = ref(videoModels[4]);
+
+// 参考音频能力口径（2026-12-03 按官方文档核实）
+// - 豆包 Seedance 2.0 / 2.0 Fast：全模态参考入口，最多 3 段、单段 2–15s、总时长 ≤15s、单文件 ≤15MB，仅 mp3/wav，且不可仅音频
+// - 万相 i2V（2.5 / 2.6 / 2.7）：input.audio_url（2.7 为 media[].driving_audio）单条，3–30s、≤15MB，仅 mp3/wav，用于音画同步（不传则自动配音）
+// 其余模型官方无音频输入能力（Veo 仅「音频生成」；Seedance 1.5 Pro、万相 2.2 KF2V / T2V 系列无音频入口）→ 不展示参考音频区
+const VIDEO_AUDIO_CAPS = {
+  102: { maxRefs: 3, formats: ['mp3', 'wav'], maxSizeMB: 15, minDuration: 2, maxDuration: 15, totalDuration: 15, requiresVisual: true },
+  103: { maxRefs: 3, formats: ['mp3', 'wav'], maxSizeMB: 15, minDuration: 2, maxDuration: 15, totalDuration: 15, requiresVisual: true },
+  105: { maxRefs: 1, formats: ['mp3', 'wav'], maxSizeMB: 15, minDuration: 3, maxDuration: 30, totalDuration: 30, requiresVisual: true },
+  107: { maxRefs: 1, formats: ['mp3', 'wav'], maxSizeMB: 15, minDuration: 3, maxDuration: 30, totalDuration: 30, requiresVisual: true },
+  109: { maxRefs: 1, formats: ['mp3', 'wav'], maxSizeMB: 15, minDuration: 3, maxDuration: 30, totalDuration: 30, requiresVisual: true },
+};
 
 const filteredModels = computed(() => {
   const keyword = modelSearch.value.trim().toLowerCase();
@@ -1039,8 +1110,61 @@ const mediaPreview = reactive({
   y: 0,
 });
 
-// 参考音频 — 仅多参考Tab使用
-const audioRef = ref(null); // { src, name } | null
+// 参考音频 — 仅多参考Tab使用；能力按当前视频模型分档，官方无音频输入的模型整块不展示
+const audioCaps = computed(() => VIDEO_AUDIO_CAPS[selectedVideoModel.value?.id] || null);
+const showAudioRef = computed(() => !!audioCaps.value);
+const MAX_AUDIO_REFS = computed(() => audioCaps.value?.maxRefs || 0);
+const audioAccept = computed(() => (audioCaps.value?.formats || []).map((f) => `.${f}`).join(','));
+const audioDesc = computed(() => {
+  const caps = audioCaps.value;
+  if (!caps) return '';
+  const formats = caps.formats.map((f) => f.toUpperCase()).join(' / ');
+  const totalPart = caps.maxRefs > 1 ? `；总时长 ≤ ${caps.totalDuration} 秒` : '';
+  return `可选，最多 ${caps.maxRefs} 条；须与至少 1 张参考图或 1 个参考视频同时使用（不可仅音频）。格式：${formats}；单段 ${caps.minDuration}–${caps.maxDuration} 秒${totalPart}；单文件 ≤ ${caps.maxSizeMB} MB（时长以后端校验为准）。`;
+});
+const audioError = ref(''); // 音频校验提示（只报最先命中一条）
+const audioRefs = reactive([]); // { src, name, duration }[]
+const playingAudioIndex = ref(-1);
+let audioPlayer = null;
+
+const stopAudioPlay = () => {
+  if (audioPlayer) {
+    audioPlayer.pause();
+    audioPlayer = null;
+  }
+  playingAudioIndex.value = -1;
+};
+
+const toggleAudioPlay = (index) => {
+  const item = audioRefs[index];
+  if (!item) return;
+  if (playingAudioIndex.value === index) {
+    stopAudioPlay();
+    return;
+  }
+  stopAudioPlay();
+  audioPlayer = new Audio(item.src);
+  audioPlayer.onended = () => {
+    playingAudioIndex.value = -1;
+    audioPlayer = null;
+  };
+  audioPlayer.play();
+  playingAudioIndex.value = index;
+};
+
+// 官方口径：参考音频不可单独使用（须与至少 1 张参考图或 1 个参考视频同时提交）
+const audioNeedsVisual = computed(
+  () => !!audioCaps.value && audioRefs.length > 0 && !multiRefMedia.some((m) => m.type === 'image' || m.type === 'video')
+);
+
+// 切模型时不清理已上传的音频（与图片/视频一致），超限只提示并标红
+const audioOverLimit = computed(() => !!audioCaps.value && audioRefs.length > MAX_AUDIO_REFS.value);
+const audioOverCount = computed(() => Math.max(0, audioRefs.length - MAX_AUDIO_REFS.value));
+
+watch(selectedVideoModel, () => {
+  audioError.value = '';
+  if (!audioCaps.value) stopAudioPlay();
+});
 
 // ===== 视频Tab专用参数 =====
 const videoRandomSeed = ref('');
@@ -1109,6 +1233,49 @@ const previewIndex = ref(-1);
 const showReferenceSuggestions = ref(false);
 const showVideoRefSuggestions = ref(false);
 const showExpandVideoRefSuggestions = ref(false);
+
+// ===== 引用建议列表：跟随光标定位（默认贴光标下方，空间不足时向上翻转）=====
+const suggestionPos = reactive({ left: 0, top: 0 });
+const suggestionStyle = computed(() => ({
+  left: `${suggestionPos.left}px`,
+  top: `${suggestionPos.top}px`,
+}));
+
+const SUGGESTION_LIST_HEIGHT = 232;
+const SUGGESTION_WIDTH = 260;
+
+function updateSuggestionPos() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0).cloneRange();
+  let rect = range.getBoundingClientRect();
+  if (!rect || (!rect.width && !rect.height)) {
+    // 空行 / 折叠光标的兜底：插一个临时零宽标记量位置，量完立刻移除
+    const marker = document.createElement('span');
+    marker.textContent = '\u200B';
+    range.insertNode(marker);
+    rect = marker.getBoundingClientRect();
+    marker.remove();
+  }
+  if (!rect || (!rect.left && !rect.top)) return;
+
+  const gap = 6;
+  const spaceBelow = window.innerHeight - rect.bottom;
+  const top =
+    spaceBelow < SUGGESTION_LIST_HEIGHT + gap
+      ? Math.max(8, rect.top - SUGGESTION_LIST_HEIGHT - gap)
+      : rect.bottom + gap;
+
+  suggestionPos.left = Math.max(8, Math.min(rect.left, window.innerWidth - SUGGESTION_WIDTH - 8));
+  suggestionPos.top = top;
+}
+
+watch(
+  () => showReferenceSuggestions.value || showVideoRefSuggestions.value || showExpandVideoRefSuggestions.value,
+  (visible) => {
+    if (visible) setTimeout(updateSuggestionPos, 0);
+  }
+);
 const showExpandModal = ref(false);
 const showExpandNegativeModal = ref(false);
 const showVideoExpandModal = ref(false);
@@ -1138,17 +1305,27 @@ const currentAspectRatioOptions = computed(() => {
 });
 const quantityOptions = computed(() => currentModel.value?.quantities || [1]);
 
-// 多参考Tab所有参考媒体（用于 @ 建议列表）
+// 多参考Tab所有参考媒体（用于 @ 建议列表，含参考音频）
 const allVideoRefMedia = computed(() => {
-  return multiRefMedia.map((m, i) => {
+  const imageAndVideo = multiRefMedia.map((m, i) => {
     const imgIdx = multiRefMedia.filter((x, j) => x.type === 'image' && j <= i).length;
     const vidIdx = multiRefMedia.filter((x, j) => x.type === 'video' && j <= i).length;
     return {
       ...m,
+      // refItem 指回原始素材对象：标签靠它做稳定关联（删除/替换/排序时能找回对应标签）
+      refItem: m,
       label: m.type === 'image' ? `@参考图${imgIdx}` : `@参考视频${vidIdx}`,
       num: m.type === 'image' ? imgIdx : vidIdx,
     };
   });
+  const audios = audioRefs.map((m, i) => ({
+    ...m,
+    refItem: m,
+    type: 'audio',
+    label: `@参考音频${i + 1}`,
+    num: i + 1,
+  }));
+  return [...imageAndVideo, ...audios];
 });
 
 // 是否显示各配置区块
@@ -1303,11 +1480,17 @@ const handleClickOutsideSettings = (e) => {
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutsideSettings, true);
+  document.addEventListener('dragstart', handleGlobalDragStart, true);
+  document.addEventListener('drop', handleRefDropGuard, true);
+  document.addEventListener('dragend', handleRefDragEndGlobal, true);
   applyModelDefaults(selectedModel.value);
 });
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutsideSettings, true);
+  document.removeEventListener('dragstart', handleGlobalDragStart, true);
+  document.removeEventListener('drop', handleRefDropGuard, true);
+  document.removeEventListener('dragend', handleRefDragEndGlobal, true);
 });
 
 // ===== 统一参考图标签创建 =====
@@ -1319,6 +1502,8 @@ function createReferenceTag(index) {
   tag.className = 'reference-tag';
   tag.contentEditable = 'false';
   tag.setAttribute('data-index', String(index));
+  // 与素材对象稳定关联：排序 / 覆盖上传 / 删除后仍能定位到这条素材
+  tag._refItem = img;
   Object.assign(tag.style, {
     display: 'inline-flex',
     alignItems: 'center',
@@ -1332,17 +1517,7 @@ function createReferenceTag(index) {
     verticalAlign: 'middle',
   });
 
-  const imgEl = document.createElement('img');
-  imgEl.src = img.src;
-  imgEl.alt = `参考图${index + 1}`;
-  imgEl.draggable = false;
-  Object.assign(imgEl.style, {
-    width: '18px',
-    height: '18px',
-    objectFit: 'cover',
-    borderRadius: '2px',
-    pointerEvents: 'none',
-  });
+  const imgEl = createRefThumb(img);
 
   const textSpan = document.createElement('span');
   textSpan.className = 'reference-tag-text';
@@ -1396,7 +1571,9 @@ function placeCursorAfter(editor, anchorNode) {
 
   const space = document.createTextNode('\u200B');
   range.insertNode(space);
-  range.setStartAfter(space);
+  // 光标停在零宽空格「之前」：这样一次 Backspace 就能删掉整个标签
+  // （若停在零宽空格之后，第一次 Backspace 删掉的是看不见的零宽空格，需要按两次）
+  range.setStart(space, 0);
   range.collapse(true);
 
   const selection = window.getSelection();
@@ -1442,7 +1619,11 @@ const promptItems = computed(() => {
   return items;
 });
 
-const openImageUpload = () => {
+// 覆盖上传：记录要替换的下标（-1 = 追加）
+const pendingReplaceIndex = ref(-1);
+
+const openImageUpload = (replaceIndex = -1) => {
+  pendingReplaceIndex.value = replaceIndex;
   if (!fileInput.value) {
     const input = document.createElement('input');
     input.type = 'file';
@@ -1458,18 +1639,24 @@ const openImageUpload = () => {
 const handleFileSelect = (e) => {
   const files = e.target.files;
   const maxRefs = selectedModel.value.maxReferences || 0;
+  const replaceIndex = pendingReplaceIndex.value;
+  pendingReplaceIndex.value = -1;
   if (files) {
-    Array.from(files).forEach((file) => {
-      if (referenceImages.value.length < maxRefs) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          referenceImages.value.push({
-            src: event.target.result,
-            name: file.name,
-          });
-        };
-        reader.readAsDataURL(file);
-      }
+    Array.from(files).forEach((file, i) => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const item = { src: event.target.result, name: file.name };
+        if (replaceIndex >= 0 && i === 0 && referenceImages.value[replaceIndex]) {
+          // 覆盖上传：原地替换，引用这条素材的标签同步刷新
+          const target = referenceImages.value[replaceIndex];
+          Object.assign(target, item);
+          refreshRefTags(target);
+        } else if (referenceImages.value.length < maxRefs) {
+          referenceImages.value.push(item);
+        }
+      };
+      reader.readAsDataURL(file);
     });
   }
   e.target.value = '';
@@ -1477,6 +1664,8 @@ const handleFileSelect = (e) => {
 
 const handleDrop = (e) => {
   e.preventDefault();
+  // 内部拖拽排序优先（不当作外部文件拖入）
+  if (reorderByDrop(e, 'image')) return;
   const maxRefs = selectedModel.value.maxReferences || 0;
 
   const jsonData = e.dataTransfer.getData('application/json');
@@ -1570,8 +1759,231 @@ const removeFrame = (slot) => {
 const multiMaxImages = computed(() => currentModel.value?.maxRefImages ?? 9);
 const multiMaxVideos = computed(() => currentModel.value?.maxRefVideos ?? 3);
 
+// ===== 参考资源通用：超限（保留但不参与生成）、拖拽排序、覆盖上传、标签联动 =====
+// 标签与素材用「素材对象本身」关联（等价于稳定 id）：排序 / 覆盖上传后仍指向同一条素材。
+const dragState = reactive({ list: '', index: -1 });
+const imageRefOverLimit = computed(
+  () => referenceImages.value.length > (selectedModel.value.maxReferences || 0)
+);
+const mediaOverLimitImages = computed(
+  () => multiRefMedia.filter((m) => m.type === 'image').length > multiMaxImages.value
+);
+const mediaOverLimitVideos = computed(
+  () => multiRefMedia.filter((m) => m.type === 'video').length > multiMaxVideos.value
+);
+const mediaOverLimit = computed(() => mediaOverLimitImages.value || mediaOverLimitVideos.value);
+const mediaOverLimitText = computed(() =>
+  [mediaOverLimitImages.value ? '图片' : '', mediaOverLimitVideos.value ? '视频' : '']
+    .filter(Boolean)
+    .join('、')
+);
+
+// 多参考条目是否超出该类型的上限（按类型内序号判断）
+const mediaInactive = (idx) => {
+  const media = multiRefMedia[idx];
+  if (!media) return false;
+  const orderInType = multiRefMedia.filter((m, j) => m.type === media.type && j <= idx).length;
+  return media.type === 'image'
+    ? orderInType > multiMaxImages.value
+    : orderInType > multiMaxVideos.value;
+};
+
+// 按 list 名取数组（image=图片Tab参考图 / media=多参考 / audio=参考音频）
+const refListOf = (list) => {
+  if (list === 'image') return referenceImages.value;
+  if (list === 'media') return multiRefMedia;
+  return audioRefs;
+};
+
+// 拖动来源标记：只要是从素材/记录图上开始拖的，就不允许把内容落进提示词输入框
+let refMediaDragging = false;
+
+const REF_EDITOR_SELECTOR =
+  '.prompt-editor, .video-prompt-editor, .expand-editor, .expand-video-editor, .negative-editor, .expand-negative-editor, .expand-video-negative-editor, [contenteditable="true"]';
+
+// 兜底一：禁止浏览器原生「拖图片/视频」——要拖素材必须由带 draggable="true" 的容器发起
+function handleGlobalDragStart(e) {
+  const target = e.target;
+  if (!target) return;
+  const tag = target.tagName;
+  if (tag === 'IMG' || tag === 'VIDEO') e.preventDefault();
+}
+
+// 兜底二：提示词输入框不接受任何图片/文件拖放（也不接受素材排序拖拽）
+function handleRefDropGuard(e) {
+  const target = e.target;
+  if (!target || !target.closest || !target.closest(REF_EDITOR_SELECTOR)) return;
+  const types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
+  const looksLikeMedia =
+    types.includes('Files') || types.includes('text/html') || types.includes('text/uri-list');
+  if (refMediaDragging || looksLikeMedia) {
+    e.preventDefault();
+    e.stopPropagation();
+    refMediaDragging = false;
+  }
+}
+
+// 拖拽结束（无论落在哪里）都复位标记
+function handleRefDragEndGlobal() {
+  refMediaDragging = false;
+}
+
+const onRefDragStart = (e, list, index) => {
+  refMediaDragging = true;
+  dragState.list = list;
+  dragState.index = index;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    // 先清掉浏览器默认拖拽负载（图片 URL / text/html），否则拖到提示词输入框会被默认插入
+    e.dataTransfer.clearData();
+    e.dataTransfer.setData('application/x-ref-reorder', `${list}:${index}`);
+    e.dataTransfer.setData('text/plain', '');
+  }
+};
+
+const onRefDragEnd = () => {
+  dragState.list = '';
+  dragState.index = -1;
+};
+
+// 按指针落点算插入位（网格按行、纵向列表按列都能用）
+const computeDropIndex = (items, x, y) => {
+  for (let i = 0; i < items.length; i += 1) {
+    const r = items[i].getBoundingClientRect();
+    if (y < r.bottom && (y < r.top || x < r.left + r.width / 2)) return i;
+  }
+  return items.length;
+};
+
+const REF_ORDER_SELECTOR = {
+  image: '.reference-item:not(.add-reference-box)',
+  media: '.ref-media-item:not(.add-media-box)',
+  audio: '.audio-ref-chip',
+};
+
+const REF_LABEL_BY_TYPE = { image: '参考图', video: '参考视频', audio: '参考音频' };
+
+// 排序后重排提示词里标签的编号（标签跟着素材走）
+const renumberRefTags = (list) => {
+  const arr = refListOf(list);
+  document.querySelectorAll('.reference-tag').forEach((tag) => {
+    const media = tag._refItem;
+    if (!media) return;
+    const idx = arr.indexOf(media);
+    if (idx < 0) return;
+    const label =
+      list === 'image'
+        ? `参考图${idx + 1}`
+        : `${REF_LABEL_BY_TYPE[media.type] || '参考'}${arr.filter((m, i) => m.type === media.type && i <= idx).length}`;
+    const textSpan = tag.querySelector('.reference-tag-text');
+    if (textSpan && textSpan.textContent !== label) textSpan.textContent = label;
+  });
+};
+
+// 内部拖拽排序；返回 true 表示这次 drop 已被排序消费（不再当作外部文件拖入）
+const reorderByDrop = (e, list) => {
+  const raw = e.dataTransfer ? e.dataTransfer.getData('application/x-ref-reorder') : '';
+  if (!raw) return false;
+  onRefDragEnd();
+  const [fromList, fromRaw] = raw.split(':');
+  if (fromList !== list) return true;
+  const from = Number(fromRaw);
+  const arr = refListOf(list);
+  const container = e.currentTarget;
+  if (!container || from < 0 || from >= arr.length) return true;
+  const items = Array.from(container.querySelectorAll(REF_ORDER_SELECTOR[list]));
+  let to = computeDropIndex(items, e.clientX, e.clientY);
+  if (from < to) to -= 1;
+  if (to === from || to < 0) return true;
+  const [item] = arr.splice(from, 1);
+  arr.splice(to, 0, item);
+  renumberRefTags(list);
+  return true;
+};
+
+// 标签里的缩略图：图 / 视频 / 音频（♪）三态
+const createRefThumb = (media) => {
+  const thumbStyle = {
+    width: '18px',
+    height: '18px',
+    objectFit: 'cover',
+    borderRadius: '2px',
+    pointerEvents: 'none',
+  };
+  if (media.type === 'image') {
+    const el = document.createElement('img');
+    el.src = media.src;
+    el.draggable = false;
+    Object.assign(el.style, thumbStyle);
+    return el;
+  }
+  if (media.type === 'video') {
+    const el = document.createElement('video');
+    el.src = media.src;
+    el.muted = true;
+    el.playsInline = true;
+    Object.assign(el.style, thumbStyle);
+    return el;
+  }
+  const el = document.createElement('span');
+  el.className = 'ref-tag-audio-icon';
+  el.textContent = '♪';
+  Object.assign(el.style, {
+    width: '18px',
+    height: '18px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '13px',
+    color: '#00ff88',
+    background: 'rgba(0, 255, 136, 0.12)',
+    borderRadius: '2px',
+    pointerEvents: 'none',
+  });
+  return el;
+};
+
+// 覆盖上传后刷新提示词里对应标签的缩略图（保留标签文字与位置）
+const refreshRefTags = (media) => {
+  document.querySelectorAll('.reference-tag').forEach((tag) => {
+    if (tag._refItem !== media) return;
+    const oldThumb = tag.querySelector('img, video, .ref-tag-audio-icon');
+    const newThumb = createRefThumb(media);
+    if (oldThumb && newThumb) oldThumb.replaceWith(newThumb);
+    else if (newThumb) tag.insertBefore(newThumb, tag.firstChild);
+  });
+};
+
+// 素材被删除后，把提示词里引用它的标签置为「引用已删除」态
+const markTagsRemoved = (media) => {
+  if (!media) return;
+  document.querySelectorAll('.reference-tag').forEach((tag) => {
+    if (tag._refItem !== media) return;
+    tag.classList.add('removed');
+    tag.classList.remove('inactive');
+    tag.removeAttribute('data-type');
+    delete tag._refItem;
+    const thumb = tag.querySelector('img, video, .ref-tag-audio-icon');
+    if (thumb) thumb.remove();
+    const textSpan = tag.querySelector('.reference-tag-text');
+    if (textSpan) {
+      textSpan.textContent = '引用已删除';
+      textSpan.style.color = '#9e9e9e';
+    }
+    Object.assign(tag.style, {
+      border: '1px dashed #6a6a6a',
+      background: '#232323',
+      cursor: 'default',
+    });
+    // 克隆替换一次，摘掉缩略图预览等旧监听
+    if (tag.parentNode) tag.parentNode.replaceChild(tag.cloneNode(true), tag);
+  });
+};
+
 const handleMultiRefDrop = (e) => {
   e.preventDefault();
+  // 内部拖拽排序优先（不当作外部文件拖入）
+  if (reorderByDrop(e, 'media')) return;
   const maxImg = multiMaxImages.value;
   const maxVid = multiMaxVideos.value;
   const curImg = multiRefMedia.filter((m) => m.type === 'image').length;
@@ -1615,7 +2027,7 @@ const handleMultiRefDrop = (e) => {
 };
 
 const fileInputForMulti = ref(null);
-const openMultiRefUpload = () => {
+const openMultiRefUpload = (replaceIndex = -1) => {
   if (!fileInputForMulti.value) {
     const input = document.createElement('input');
     input.type = 'file';
@@ -1627,10 +2039,26 @@ const openMultiRefUpload = () => {
       if (!files) return;
       const maxImg = multiMaxImages.value;
       const maxVid = multiMaxVideos.value;
-      Array.from(files).forEach((file) => {
+      const replaceInner = e.target._replaceIndex ?? -1;
+      Array.from(files).forEach((file, i) => {
         const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|gif|bmp|webp|svg|tiff?)(\?.*)?$/i.test(file.name);
         const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|avi|mkv|flv|wmv|m4v|3gp)(\?.*)?$/i.test(file.name);
         if (!isImage && !isVideo) return;
+        // 覆盖上传：原地替换第 replaceInner 条（保留位置），引用它的标签同步刷新
+        if (replaceInner >= 0 && i === 0 && multiRefMedia[replaceInner]) {
+          const target = multiRefMedia[replaceInner];
+          const replaceReader = new FileReader();
+          replaceReader.onload = (event) => {
+            Object.assign(target, {
+              type: isImage ? 'image' : 'video',
+              src: event.target.result,
+              name: file.name,
+            });
+            refreshRefTags(target);
+          };
+          replaceReader.readAsDataURL(file);
+          return;
+        }
         const curImg = multiRefMedia.filter((m) => m.type === 'image').length;
         const curVid = multiRefMedia.filter((m) => m.type === 'video').length;
         if (isImage && curImg >= maxImg) return;
@@ -1641,17 +2069,20 @@ const openMultiRefUpload = () => {
         };
         reader.readAsDataURL(file);
       });
+      e.target._replaceIndex = -1;
       e.target.value = '';
     };
     fileInputForMulti.value = input;
   }
+  fileInputForMulti.value._replaceIndex = replaceIndex;
   fileInputForMulti.value.click();
 };
 
 const removeMultiRefMedia = (index) => {
+  const [removed] = multiRefMedia.splice(index, 1);
   hideMediaPreview();
   hideSuggestionPreview();
-  multiRefMedia.splice(index, 1);
+  markTagsRemoved(removed);
 };
 
 const canAddMoreMultiRef = () => {
@@ -1680,20 +2111,82 @@ const updateMediaPreviewPos = (e) => {
 };
 
 // ===== 参考音频 =====
-const openAudioUpload = () => {
+// 官方口径的时长限制要读音频元数据才能判断
+const probeAudioDuration = (src) =>
+  new Promise((resolve) => {
+    const probe = new Audio();
+    probe.preload = 'metadata';
+    probe.onloadedmetadata = () => resolve(Number.isFinite(probe.duration) ? Math.round(probe.duration) : 0);
+    probe.onerror = () => resolve(0);
+    probe.src = src;
+  });
+
+// 读取 + 按当前模型口径校验 + 入列（只报最先命中的一条）
+const addAudioRef = (file, replaceIndex = -1) => {
+  audioError.value = '';
+  const caps = audioCaps.value;
+  if (!caps) {
+    audioError.value = `「${selectedVideoModel.value?.name || '当前模型'}」不支持参考音频`;
+    return;
+  }
+  const isReplace = replaceIndex >= 0 && !!audioRefs[replaceIndex];
+  if (!isReplace && audioRefs.length >= caps.maxRefs) {
+    audioError.value = `「${selectedVideoModel.value.name}」最多 ${caps.maxRefs} 条参考音频`;
+    return;
+  }
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (!caps.formats.includes(ext)) {
+    audioError.value = `仅支持 ${caps.formats.map((f) => f.toUpperCase()).join(' / ')} 格式`;
+    return;
+  }
+  if (file.size > caps.maxSizeMB * 1024 * 1024) {
+    audioError.value = `单文件需 ≤ ${caps.maxSizeMB} MB（当前 ${(file.size / 1024 / 1024).toFixed(1)} MB）`;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const src = event.target.result;
+    probeAudioDuration(src).then((duration) => {
+      if (duration && (duration < caps.minDuration || duration > caps.maxDuration)) {
+        audioError.value = `单段时长需 ${caps.minDuration}–${caps.maxDuration} 秒（当前 ${duration} 秒）`;
+        return;
+      }
+      const others = audioRefs.reduce(
+        (sum, item, i) => sum + (isReplace && i === replaceIndex ? 0 : (item.duration || 0)),
+        0
+      );
+      const total = others + duration;
+      if (total > caps.totalDuration) {
+        audioError.value = `音频总时长需 ≤ ${caps.totalDuration} 秒（当前合计 ${total} 秒）`;
+        return;
+      }
+      if (isReplace) {
+        // 覆盖上传：原地替换，引用这条素材的标签同步刷新
+        const target = audioRefs[replaceIndex];
+        Object.assign(target, { src, name: file.name, duration });
+        refreshRefTags(target);
+      } else {
+        audioRefs.push({ src, name: file.name, duration });
+      }
+    });
+  };
+  reader.readAsDataURL(file);
+};
+
+const openAudioUpload = (replaceIndex = -1) => {
+  if (!audioCaps.value) return;
+  const isReplace = replaceIndex >= 0 && !!audioRefs[replaceIndex];
+  if (!isReplace && audioRefs.length >= MAX_AUDIO_REFS.value) {
+    audioError.value = `最多 ${MAX_AUDIO_REFS.value} 条参考音频`;
+    return;
+  }
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'audio/mp3,audio/wav,audio/ogg,audio/m4a,audio/aac,audio/flac';
+  input.accept = audioAccept.value;
   input.style.display = 'none';
   input.onchange = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        audioRef.value = { src: event.target.result, name: file.name };
-      };
-      reader.readAsDataURL(file);
-    }
+    if (file) addAudioRef(file, replaceIndex);
     e.target.value = '';
   };
   document.body.appendChild(input);
@@ -1701,8 +2194,15 @@ const openAudioUpload = () => {
   setTimeout(() => document.body.removeChild(input), 0);
 };
 
-const removeAudioRef = () => {
-  audioRef.value = null;
+const removeAudioRef = (index) => {
+  if (playingAudioIndex.value === index) {
+    stopAudioPlay();
+  } else if (playingAudioIndex.value > index) {
+    playingAudioIndex.value -= 1;
+  }
+  const [removed] = audioRefs.splice(index, 1);
+  audioError.value = '';
+  markTagsRemoved(removed);
 };
 
 const showPreview = (index) => {
@@ -1717,7 +2217,8 @@ const hidePreview = () => {
 
 const removeReference = (index) => {
   hidePreview();
-  referenceImages.value.splice(index, 1);
+  const [removed] = referenceImages.value.splice(index, 1);
+  markTagsRemoved(removed);
 };
 
 const handlePromptInput = (e) => {
@@ -1818,6 +2319,10 @@ const insertReference = (index, e) => {
 };
 
 const showSuggestionPreview = (e, media, context) => {
+  if (media.type === 'audio') {
+    hideSuggestionPreview();
+    return;
+  }
   previewContext.value = context;
   previewData.show = true;
   previewData.src = media.src;
@@ -1846,6 +2351,8 @@ const updatePreviewPosition = (e) => {
 };
 
 const handleGalleryDragStart = (e, item) => {
+  refMediaDragging = true;
+  e.dataTransfer.clearData();
   e.dataTransfer.setData('application/json', JSON.stringify(item));
   e.dataTransfer.effectAllowed = 'copy';
 };
@@ -1993,17 +2500,11 @@ const handleGalleryDragOver = (e) => {
 // ===== 参考音频拖放 =====
 const handleAudioDrop = (e) => {
   e.preventDefault();
-  const files = e.dataTransfer.files;
-  if (files && files.length > 0) {
-    const file = files[0];
-    if (file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(file.name)) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        audioRef.value = { src: event.target.result, name: file.name };
-      };
-      reader.readAsDataURL(file);
-    }
-  }
+  // 内部拖拽排序优先（不当作外部文件拖入）
+  if (reorderByDrop(e, 'audio')) return;
+  if (!audioCaps.value) return;
+  const files = Array.from(e.dataTransfer.files || []);
+  files.forEach((file) => addAudioRef(file));
 };
 
 // ===== 视频Tab 提示词 @ 引用（仅多参考模式） =====
@@ -2025,17 +2526,17 @@ const handleVideoPromptInput = (e, mode = 'main') => {
   }
   targetRef.value = false;
 
-  // 自动替换 @参考图N / @参考视频N 为标签
-  const regex = /@(参考图|参考视频)(\d+)/g;
+  // 自动替换 @参考图N / @参考视频N / @参考音频N 为标签
+  const regex = /@(参考图|参考视频|参考音频)(\d+)/g;
   let match;
   while ((match = regex.exec(text)) !== null) {
-    const typeLabel = match[1]; // '参考图' | '参考视频'
-    const type = typeLabel === '参考图' ? 'image' : 'video';
+    const typeLabel = match[1]; // '参考图' | '参考视频' | '参考音频'
+    const type = typeLabel === '参考图' ? 'image' : typeLabel === '参考视频' ? 'video' : 'audio';
     const num = parseInt(match[2]) - 1;
 
-    const filtered = multiRefMedia.filter((m) => m.type === type);
+    const filtered = type === 'audio' ? audioRefs : multiRefMedia.filter((m) => m.type === type);
     if (num >= 0 && num < filtered.length) {
-      const targetMedia = filtered[num];
+      const targetMedia = type === 'audio' ? { ...filtered[num], type: 'audio', refItem: filtered[num] } : filtered[num];
       const node = findTextNodeWithPattern(editor, match[0]);
       if (node) {
         const idx = node.textContent.indexOf(match[0]);
@@ -2093,6 +2594,8 @@ function createVideoRefTag(media, labelText) {
   tag.className = 'reference-tag';
   tag.contentEditable = 'false';
   tag.setAttribute('data-type', media.type);
+  // 与素材对象稳定关联：排序 / 覆盖上传 / 删除后仍能定位到这条素材
+  tag._refItem = media.refItem || media;
   Object.assign(tag.style, {
     display: 'inline-flex',
     alignItems: 'center',
@@ -2106,25 +2609,7 @@ function createVideoRefTag(media, labelText) {
     verticalAlign: 'middle',
   });
 
-  if (media.type === 'image') {
-    const imgEl = document.createElement('img');
-    imgEl.src = media.src;
-    imgEl.alt = labelText;
-    imgEl.draggable = false;
-    Object.assign(imgEl.style, {
-      width: '18px', height: '18px', objectFit: 'cover', borderRadius: '2px', pointerEvents: 'none',
-    });
-    tag.appendChild(imgEl);
-  } else {
-    const vidEl = document.createElement('video');
-    vidEl.src = media.src;
-    vidEl.muted = true;
-    vidEl.playsInline = true;
-    Object.assign(vidEl.style, {
-      width: '18px', height: '18px', objectFit: 'cover', borderRadius: '2px', pointerEvents: 'none',
-    });
-    tag.appendChild(vidEl);
-  }
+  tag.appendChild(createRefThumb(media));
 
   const textSpan = document.createElement('span');
   textSpan.className = 'reference-tag-text';
@@ -2134,16 +2619,18 @@ function createVideoRefTag(media, labelText) {
   });
   tag.appendChild(textSpan);
 
-  tag.addEventListener('mouseenter', (e) => {
-    previewData.show = true;
-    previewData.src = media.src;
-    updatePreviewPosition(e);
-  });
-  tag.addEventListener('mouseleave', () => {
-    previewData.show = false;
-    previewData.src = null;
-  });
-  tag.addEventListener('mousemove', updatePreviewPosition);
+  if (media.type !== 'audio') {
+    tag.addEventListener('mouseenter', (e) => {
+      previewData.show = true;
+      previewData.src = media.src;
+      updatePreviewPosition(e);
+    });
+    tag.addEventListener('mouseleave', () => {
+      previewData.show = false;
+      previewData.src = null;
+    });
+    tag.addEventListener('mousemove', updatePreviewPosition);
+  }
 
   return tag;
 }
