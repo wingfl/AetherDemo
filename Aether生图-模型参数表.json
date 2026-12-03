@@ -1,0 +1,1151 @@
+{
+  "说明": "Aether 生图模型参数表，取自 D:\\Downloads\\Aether生图api.html（官方《Aether 生图 API 接入指南》）。外部调用不需要 catalog_row_id。",
+  "数据来源": "Aether 生图 API 接入指南（64 行/68 种模型×模式组合）",
+  "模型数": 29,
+  "组合数": 68,
+  "字段说明": {
+    "model": "模型名，请求体 model 字段用",
+    "type": "text-to-image / image-to-image / image-to-image-multi-ref",
+    "min_ref/max_ref": "参考图数量上下限（0 表示该链路不吃参考图）",
+    "max_n": "n 上限",
+    "default_size": "官方示例里的 size；不传则上游用默认",
+    "size_rule": "官方给的尺寸规则（文字，不做硬校验）",
+    "features": "该模型支持的可选参数",
+    "catalog_row_id": "仅网页历史回填用，网关会删除，外部调用可不传"
+  },
+  "组合": [
+    {
+      "model": "wan2.6-t2i",
+      "name": "万相 2.6 T2I",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 4,
+      "default_size": "1280*1280",
+      "size_rule": "宽*高 自定义，总像素 1,625,088～2,073,600，宽高比 1:4～4:1，单边 ≤2880；常用：1280*1280",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "wan2.6-t2i__text_to_image__WanTextToImageApiNeorigin"
+    },
+    {
+      "model": "wan2.7-image-pro",
+      "name": "万相 2.7 Image Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 9,
+      "max_n": 4,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 589,824～16,777,216，宽高比 1:8～8:1，单边 240～8000；常用：1024*1024 / 1280*720 / 720*1280 / 1536*640",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "wan2.7-image-pro__text_to_image__WanTextToImageApiNeorigin"
+    },
+    {
+      "model": "wand-vega-image-lite",
+      "name": "WAND Vega Image Lite",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 3,
+      "max_n": 1,
+      "default_size": "1024x1024",
+      "size_rule": "只能用官方预设（宽x高，小写 x）：1024x1024 / 1080x1080 / 2048x2048 / 2160x2160 / 4096x4096 / 1024x1536 / 1080x1620 / 1440x2160 / 3328x4992 / 1536x1024 / 1620x1080 / 2160x1440 / 4992x3328 / 1080x1440 / 1440x1920 / 2160x2880 / 3584x4800 / 1440x1080 / 1920x1440 / 2880x2160 / 4800x3584 / 720x1280 / 1080x1920 / 1440x2560 / 2160x3840 / 1280x720 / 1920x1080 / 2560x1440 / 3840x2160 / 1512x648 / 2520x1080 / 5040x2160",
+      "features": [],
+      "catalog_row_id": "wand-vega-image-lite__text_to_image__WandVegaImageApiNeorigin"
+    },
+    {
+      "model": "wand-vega-image-flash",
+      "name": "WAND Vega Image Flash",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 6,
+      "max_n": 1,
+      "default_size": "1024x1024",
+      "size_rule": "只能用官方预设（宽x高，小写 x）：1024x1024 / 1080x1080 / 2048x2048 / 2160x2160 / 4096x4096 / 1024x1536 / 1080x1620 / 1440x2160 / 3328x4992 / 1536x1024 / 1620x1080 / 2160x1440 / 4992x3328 / 1080x1440 / 1440x1920 / 2160x2880 / 3584x4800 / 1440x1080 / 1920x1440 / 2880x2160 / 4800x3584 / 720x1280 / 1080x1920 / 1440x2560 / 2160x3840 / 1280x720 / 1920x1080 / 2560x1440 / 3840x2160 / 1512x648 / 2520x1080 / 5040x2160",
+      "features": [],
+      "catalog_row_id": "wand-vega-image-flash__text_to_image__WandVegaImageApiNeorigin"
+    },
+    {
+      "model": "wand-vega-image-pro",
+      "name": "WAND Vega Image Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 6,
+      "max_n": 1,
+      "default_size": "1024x1024",
+      "size_rule": "只能用官方预设（宽x高，小写 x）：1024x1024 / 1080x1080 / 2048x2048 / 2160x2160 / 4096x4096 / 1024x1536 / 1080x1620 / 1440x2160 / 3328x4992 / 1536x1024 / 1620x1080 / 2160x1440 / 4992x3328 / 1080x1440 / 1440x1920 / 2160x2880 / 3584x4800 / 1440x1080 / 1920x1440 / 2880x2160 / 4800x3584 / 720x1280 / 1080x1920 / 1440x2560 / 2160x3840 / 1280x720 / 1920x1080 / 2560x1440 / 3840x2160 / 1512x648 / 2520x1080 / 5040x2160",
+      "features": [],
+      "catalog_row_id": "wand-vega-image-pro__text_to_image__WandVegaImageApiNeorigin"
+    },
+    {
+      "model": "doubao-seedream-4-0",
+      "name": "豆包 Seedream 4.0",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 4,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "doubao-seedream-4-0__text_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-4-5",
+      "name": "豆包 Seedream 4.5",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 4,
+      "default_size": "3136*1344",
+      "size_rule": "宽*高 自定义，总像素 3,686,400～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "doubao-seedream-4-5__text_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-0",
+      "name": "豆包 Seedream 5.0",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 4,
+      "default_size": "3136*1344",
+      "size_rule": "宽*高 自定义，总像素 3,686,400～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark",
+        "tools: web_search",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "doubao-seedream-5-0__text_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-5",
+      "name": "豆包 Seedream 5.5",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～8,294,400，宽高比 1:16～16:1，单边 64～11520",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "doubao-seedream-5-5__text_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-0-pro",
+      "name": "豆包 Seedream 5.0 Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～4,624,220，宽高比 1:16～16:1，单边 64～8602",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "doubao-seedream-5-0-pro__text_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "dola-seedream-5-0-pro",
+      "name": "海外 Seedream 5.0 Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～4,624,220，宽高比 1:16～16:1，单边 64～8602",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "dola-seedream-5-0-pro__text_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "qwen-image-max",
+      "name": "Qwen Image Max",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 1,
+      "default_size": "1664*928",
+      "size_rule": "宽*高 自定义，总像素 262,144～2,768,896，单边 512～1664；常用：1664*928 / 1472*1104 / 1328*1328 / 1104*1472 / 928*1664",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-max__text_to_image__QWenTextToImageApiNeorigin"
+    },
+    {
+      "model": "qwen-image-2.0",
+      "name": "Qwen Image 2.0",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2688*1536",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤8192；常用：1024*1024 / 1280*720 / 720*1280",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-2.0__text_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-2.0-pro",
+      "name": "Qwen Image 2.0 Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2688*1536",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤8192；常用：1024*1024 / 1280*720 / 720*1280",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-2.0-pro__text_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-3.0",
+      "name": "Qwen Image 3.0",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 6,
+      "default_size": "2048*2048",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，宽高比 1:8～8:1，单边 ≤5792",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-3.0__text_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-3.0-pro",
+      "name": "Qwen Image 3.0 Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 6,
+      "default_size": "2048*2048",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，宽高比 1:8～8:1，单边 ≤5792",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-3.0-pro__text_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-mt-image",
+      "name": "Qwen MT Image",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 1,
+      "max_n": 1,
+      "default_size": "",
+      "size_rule": "不传 size，输出与原图同尺寸",
+      "features": [],
+      "catalog_row_id": "qwen-mt-image__image_to_image__QWenImageTranslationApiNeorigin"
+    },
+    {
+      "model": "z-image-turbo",
+      "name": "Z-Image Turbo",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 1,
+      "default_size": "1024*1024",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤2048；常用：1024*1024 / 832*1248 / 1248*832 / 864*1152 / 1152*864 / 720*1280 / 1280*720 / 1344*576",
+      "features": [
+        "seed"
+      ],
+      "catalog_row_id": "z-image-turbo__text_to_image__BLZImageTextToImageApiNeorigin"
+    },
+    {
+      "model": "gemini-2.5-flash-image",
+      "name": "Nano Banana",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-2.5-flash-image__text_to_image__GeminiImageNodeNeorigin"
+    },
+    {
+      "model": "gemini-3-pro-image",
+      "name": "Nano Banana Pro",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-3-pro-image__text_to_image__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gemini-3.1-flash-image",
+      "name": "Nano Banana 2",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-3.1-flash-image__text_to_image__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gemini-nano-banana-2.1",
+      "name": "Nano Banana 2.1",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-nano-banana-2.1__text_to_image__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2.5-sunburst",
+      "name": "GPT Image 2.5 Sunburst",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 10,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2.5-sunburst__text_to_image__GPTImage2TextNodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2.5-flare",
+      "name": "GPT Image 2.5 Flare",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 10,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2.5-flare__text_to_image__GPTImage2TextNodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2",
+      "name": "GPT Image 2",
+      "type": "text-to-image",
+      "task_mode": "text_to_image",
+      "min_ref": 0,
+      "max_ref": 0,
+      "max_n": 10,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2__text_to_image__GPTImage2TextNodeNeorigin"
+    },
+    {
+      "model": "wan2.6-image",
+      "name": "万相 2.6 Image",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 4,
+      "max_n": 4,
+      "default_size": "1344*576",
+      "size_rule": "宽*高 自定义，总像素 589,824～4,556,800，宽高比 1:4～4:1，单边 ≤4269；常用：1024*1024 / 720*1280 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "wan2.6-image__image_to_image__WanImageToImageApiNeorigin"
+    },
+    {
+      "model": "wan2.7-image-pro",
+      "name": "万相 2.7 Image Pro",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 0,
+      "max_ref": 9,
+      "max_n": 4,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 589,824～4,194,304，宽高比 1:8～8:1，单边 240～8000；常用：1024*1024 / 720*1280 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "wan2.7-image-pro__image_to_image__WanImageToImageApiNeorigin"
+    },
+    {
+      "model": "doubao-seedream-4-0",
+      "name": "豆包 Seedream 4.0",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 4,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "doubao-seedream-4-0__image_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-4-5",
+      "name": "豆包 Seedream 4.5",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 4,
+      "default_size": "3136*1344",
+      "size_rule": "宽*高 自定义，总像素 3,686,400～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "doubao-seedream-4-5__image_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-0",
+      "name": "豆包 Seedream 5.0",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 4,
+      "default_size": "3136*1344",
+      "size_rule": "宽*高 自定义，总像素 3,686,400～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark",
+        "tools: web_search",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "doubao-seedream-5-0__image_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-5",
+      "name": "豆包 Seedream 5.5",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 10,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～8,294,400，宽高比 1:16～16:1，单边 64～11520",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "doubao-seedream-5-5__image_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-0-pro",
+      "name": "豆包 Seedream 5.0 Pro",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 10,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～4,624,220，宽高比 1:16～16:1，单边 64～8602",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "doubao-seedream-5-0-pro__image_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "dola-seedream-5-0-pro",
+      "name": "海外 Seedream 5.0 Pro",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 10,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～4,624,220，宽高比 1:16～16:1，单边 64～8602",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "dola-seedream-5-0-pro__image_to_image__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "qwen-image-2.0",
+      "name": "Qwen Image 2.0",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2688*1536",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤8192；常用：1024*1024 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-2.0__image_to_image_multi_ref__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-2.0-pro",
+      "name": "Qwen Image 2.0 Pro",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2688*1536",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤8192；常用：1024*1024 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-2.0-pro__image_to_image_multi_ref__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-3.0",
+      "name": "Qwen Image 3.0",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2048*2048",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，宽高比 1:8～8:1，单边 ≤5792",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-3.0__image_to_image_multi_ref__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-3.0-pro",
+      "name": "Qwen Image 3.0 Pro",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2048*2048",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，宽高比 1:8～8:1，单边 ≤5792",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-3.0-pro__image_to_image_multi_ref__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-edit-max",
+      "name": "Qwen Image Edit Max",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "1344*576",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 512～2048",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-edit-max__image_to_image__QWenImageEditApiNeorigin"
+    },
+    {
+      "model": "qwen-image-edit-plus",
+      "name": "Qwen Image Edit Plus",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "1344*576",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 512～2048",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-edit-plus__image_to_image__QWenImageEditApiNeorigin"
+    },
+    {
+      "model": "qwen-image-edit",
+      "name": "Qwen Image Edit",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 1,
+      "default_size": "",
+      "size_rule": "不传 size，输出跟随参考图",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-edit__image_to_image__QWenImageEditApiNeorigin"
+    },
+    {
+      "model": "qwen-image-2.0",
+      "name": "Qwen Image 2.0",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 0,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2688*1536",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤8192；常用：1024*1024 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-2.0__image_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-2.0-pro",
+      "name": "Qwen Image 2.0 Pro",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 0,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2688*1536",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 ≤8192；常用：1024*1024 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-2.0-pro__image_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-3.0",
+      "name": "Qwen Image 3.0",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2048*2048",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，宽高比 1:8～8:1，单边 ≤5792",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-3.0__image_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "qwen-image-3.0-pro",
+      "name": "Qwen Image 3.0 Pro",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "2048*2048",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，宽高比 1:8～8:1，单边 ≤5792",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "watermark",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-3.0-pro__image_to_image__QWenImage2ApiNeorigin"
+    },
+    {
+      "model": "gemini-2.5-flash-image",
+      "name": "Nano Banana",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-2.5-flash-image__image_to_image__GeminiImageNodeNeorigin"
+    },
+    {
+      "model": "gemini-3-pro-image",
+      "name": "Nano Banana Pro",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-3-pro-image__image_to_image__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gemini-3.1-flash-image",
+      "name": "Nano Banana 2",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-3.1-flash-image__image_to_image__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gemini-nano-banana-2.1",
+      "name": "Nano Banana 2.1",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-nano-banana-2.1__image_to_image__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2.5-sunburst",
+      "name": "GPT Image 2.5 Sunburst",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 8,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2.5-sunburst__image_to_image__GPTImage2TextNodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2.5-flare",
+      "name": "GPT Image 2.5 Flare",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 8,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2.5-flare__image_to_image__GPTImage2TextNodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2",
+      "name": "GPT Image 2",
+      "type": "image-to-image",
+      "task_mode": "image_to_image",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 8,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2__image_to_image__GPTImage2EditNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-4-0",
+      "name": "豆包 Seedream 4.0",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 4,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "doubao-seedream-4-0__image_to_image_multi_ref__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-4-5",
+      "name": "豆包 Seedream 4.5",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 4,
+      "default_size": "3136*1344",
+      "size_rule": "宽*高 自定义，总像素 3,686,400～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark"
+      ],
+      "catalog_row_id": "doubao-seedream-4-5__image_to_image_multi_ref__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-0",
+      "name": "豆包 Seedream 5.0",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 4,
+      "default_size": "3136*1344",
+      "size_rule": "宽*高 自定义，总像素 3,686,400～16,777,216，宽高比 1:16～16:1，单边 64～8192",
+      "features": [
+        "seed",
+        "watermark",
+        "tools: web_search",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "doubao-seedream-5-0__image_to_image_multi_ref__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-5",
+      "name": "豆包 Seedream 5.5",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 10,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～8,294,400，宽高比 1:16～16:1，单边 64～11520",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "doubao-seedream-5-5__image_to_image_multi_ref__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "doubao-seedream-5-0-pro",
+      "name": "豆包 Seedream 5.0 Pro",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 10,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～4,624,220，宽高比 1:16～16:1，单边 64～8602",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "doubao-seedream-5-0-pro__image_to_image_multi_ref__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "dola-seedream-5-0-pro",
+      "name": "海外 Seedream 5.0 Pro",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 10,
+      "max_n": 9,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 921,600～4,624,220，宽高比 1:16～16:1，单边 64～8602",
+      "features": [
+        "seed",
+        "watermark",
+        "output_format: png/jpeg"
+      ],
+      "catalog_row_id": "dola-seedream-5-0-pro__image_to_image_multi_ref__ByteDanceImageNodeNeorigin"
+    },
+    {
+      "model": "wan2.6-image",
+      "name": "万相 2.6 Image",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 4,
+      "max_n": 4,
+      "default_size": "1344*576",
+      "size_rule": "宽*高 自定义，总像素 589,824～4,556,800，宽高比 1:4～4:1，单边 ≤4269；常用：1024*1024 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed"
+      ],
+      "catalog_row_id": "wan2.6-image__image_to_image_multi_ref__WanImageToImageApiNeorigin"
+    },
+    {
+      "model": "wan2.7-image-pro",
+      "name": "万相 2.7 Image Pro",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 0,
+      "max_ref": 9,
+      "max_n": 4,
+      "default_size": "1568*672",
+      "size_rule": "宽*高 自定义，总像素 589,824～4,194,304，宽高比 1:8～8:1，单边 240～8000；常用：1024*1024 / 1280*720",
+      "features": [
+        "negative_prompt",
+        "seed"
+      ],
+      "catalog_row_id": "wan2.7-image-pro__image_to_image_multi_ref__WanImageToImageApiNeorigin"
+    },
+    {
+      "model": "qwen-image-edit-max",
+      "name": "Qwen Image Edit Max",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "1344*576",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 512～2048",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-edit-max__image_to_image_multi_ref__QWenImageEditApiNeorigin"
+    },
+    {
+      "model": "qwen-image-edit-plus",
+      "name": "Qwen Image Edit Plus",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 6,
+      "default_size": "1344*576",
+      "size_rule": "宽*高 自定义，总像素 262,144～4,194,304，单边 512～2048",
+      "features": [
+        "negative_prompt",
+        "seed",
+        "prompt_extend"
+      ],
+      "catalog_row_id": "qwen-image-edit-plus__image_to_image_multi_ref__QWenImageEditApiNeorigin"
+    },
+    {
+      "model": "gpt-image-2.5-sunburst",
+      "name": "GPT Image 2.5 Sunburst",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 16,
+      "max_n": 8,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2.5-sunburst__image_to_image_multi_ref__GPTImage2EditNodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2.5-flare",
+      "name": "GPT Image 2.5 Flare",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 16,
+      "max_n": 8,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2.5-flare__image_to_image_multi_ref__GPTImage2EditNodeNeorigin"
+    },
+    {
+      "model": "gpt-image-2",
+      "name": "GPT Image 2",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 16,
+      "max_n": 8,
+      "default_size": "auto",
+      "size_rule": "预设：auto / 1024x1024 / 1536x1024 / 1024x1536 / 2048x2048 / 2048x1152 / 3840x2160 / 2160x3840；也可自定义 宽x高（均为 16 的倍数、单边 ≤3840、宽高比 ≤3:1、总像素 655,360～8,294,400）",
+      "features": [
+        "output_format: png/jpeg/webp",
+        "background: auto/opaque/transparent"
+      ],
+      "catalog_row_id": "gpt-image-2__image_to_image_multi_ref__GPTImage2EditNodeNeorigin"
+    },
+    {
+      "model": "gemini-2.5-flash-image",
+      "name": "Nano Banana",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 3,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-2.5-flash-image__image_to_image_multi_ref__GeminiImageNodeNeorigin"
+    },
+    {
+      "model": "gemini-3-pro-image",
+      "name": "Nano Banana Pro",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-3-pro-image__image_to_image_multi_ref__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gemini-3.1-flash-image",
+      "name": "Nano Banana 2",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-3.1-flash-image__image_to_image_multi_ref__GeminiImage2NodeNeorigin"
+    },
+    {
+      "model": "gemini-nano-banana-2.1",
+      "name": "Nano Banana 2.1",
+      "type": "image-to-image-multi-ref",
+      "task_mode": "image_to_image_multi_ref",
+      "min_ref": 1,
+      "max_ref": 8,
+      "max_n": 5,
+      "default_size": "auto",
+      "size_rule": "size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位：1K / 2K / 4K",
+      "features": [
+        "seed",
+        "quality"
+      ],
+      "catalog_row_id": "gemini-nano-banana-2.1__image_to_image_multi_ref__GeminiImage2NodeNeorigin"
+    }
+  ]
+}
