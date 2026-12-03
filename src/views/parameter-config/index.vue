@@ -476,6 +476,18 @@
                 >{{ r }}</button>
               </div>
             </div>
+            <!-- 画质 — 仅当模型有画质档位（Nano Banana 系列） -->
+            <div v-if="hasQualityConfig" class="settings-row">
+              <label class="settings-label">画质</label>
+              <div class="settings-btn-group">
+                <button
+                  v-for="q in qualityOptions"
+                  :key="q"
+                  :class="['settings-option-btn', { active: selectedQuality === q }]"
+                  @click="selectedQuality = q"
+                >{{ q }}</button>
+              </div>
+            </div>
             <!-- 比例 — 仅当模型有比例配置 -->
             <div v-if="hasAspectRatioConfig" class="settings-row">
               <label class="settings-label">比例</label>
@@ -500,7 +512,7 @@
                     @click="selectSizePreset(sp)"
                   >{{ sp.label }}</button>
                 </div>
-                <div class="size-inputs">
+                <div v-if="!sizePresetsOnly" class="size-inputs">
                   <span class="size-prefix">W</span>
                   <input v-model.number="sizeWidth" type="number" class="size-input" min="64" max="4096" @input="onSizeInput" />
                   <span class="size-prefix">H</span>
@@ -530,6 +542,8 @@
               </div>
               <div class="size-desc">{{ selectedModel.note }}</div>
             </div>
+            <!-- 尺寸 — 模型无尺寸档位时只展示口径说明 -->
+            <div v-if="!useSizePresets && !hasSizeConfig" class="size-desc size-desc-standalone">{{ selectedModel.note }}</div>
             <!-- 数量 -->
             <div class="settings-row">
               <label class="settings-label">数量</label>
@@ -540,6 +554,30 @@
                   :class="['settings-option-btn', { active: selectedQuantity === n }]"
                   @click="selectedQuantity = n"
                 >{{ n }}</button>
+              </div>
+            </div>
+            <!-- 输出格式 — 仅 GPT 系列 -->
+            <div v-if="hasOutputFormatConfig" class="settings-row">
+              <label class="settings-label">输出格式</label>
+              <div class="settings-btn-group">
+                <button
+                  v-for="f in outputFormats"
+                  :key="f"
+                  :class="['settings-option-btn', { active: selectedOutputFormat === f }]"
+                  @click="selectedOutputFormat = f"
+                >{{ f }}</button>
+              </div>
+            </div>
+            <!-- 背景 — 仅 GPT 系列 -->
+            <div v-if="hasBackgroundConfig" class="settings-row">
+              <label class="settings-label">背景</label>
+              <div class="settings-btn-group">
+                <button
+                  v-for="b in backgrounds"
+                  :key="b"
+                  :class="['settings-option-btn', { active: selectedBackground === b }]"
+                  @click="selectedBackground = b"
+                >{{ b }}</button>
               </div>
             </div>
             </template>
@@ -849,42 +887,73 @@ const modelSearch = ref('');
 // 标准比例列表
 const STD_RATIOS = ['21:9', '16:9', '3:2', '4:3', '1:1', '3:4', '2:3', '9:16'];
 const NANO_RATIOS = ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+// Nano Banana 系列画质档位（quality）
+const NANO_QUALITIES = ['1K', '2K', '4K'];
+// WAND Vega 仅支持官方预设尺寸（宽x高，小写 x）
+const VEGA_SIZE_PRESETS = [
+  '1024x1024', '1080x1080', '2048x2048', '2160x2160', '4096x4096',
+  '1024x1536', '1080x1620', '1440x2160', '3328x4992',
+  '1536x1024', '1620x1080', '2160x1440', '4992x3328',
+  '1080x1440', '1440x1920', '2160x2880', '3584x4800',
+  '1440x1080', '1920x1440', '2880x2160', '4800x3584',
+  '720x1280', '1080x1920', '1440x2560', '2160x3840',
+  '1280x720', '1920x1080', '2560x1440', '3840x2160',
+  '1512x648', '2520x1080', '5040x2160',
+].map((preset) => {
+  const [w, h] = preset.split('x').map(Number);
+  return { label: preset, w, h };
+});
+// GPT Image 预设尺寸（自动 + 官方预设，也可自定义 宽x高）
+const GPT_SIZE_PRESETS = [
+  { label: '自动', w: 0, h: 0 },
+  { label: '1024x1024', w: 1024, h: 1024 },
+  { label: '1536x1024', w: 1536, h: 1024 },
+  { label: '1024x1536', w: 1024, h: 1536 },
+  { label: '2048x2048', w: 2048, h: 2048 },
+  { label: '2048x1152', w: 2048, h: 1152 },
+  { label: '3840x2160', w: 3840, h: 2160 },
+  { label: '2160x3840', w: 2160, h: 3840 },
+];
 
 const models = [
-  // ---- 豆包系列 ----
-  { id: 1,  name: '豆包 Seedream 4.0',    maxReferences: 8,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: false, supportsWatermark: true,  resolutions: ['1K','2K','4K'],        defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: 'size ≥ 921,600 px' },
-  { id: 2,  name: '豆包 Seedream 4.5',    maxReferences: 8,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: false, supportsWatermark: true,  resolutions: ['2K','4K'],              defaultResolution: '2K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: 'size ≥ 3,686,400 px' },
-  { id: 3,  name: '豆包 Seedream 5.0',    maxReferences: 8,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: false, supportsWatermark: true,  supportsWebSearch: true,  resolutions: ['2K','3K','4K'],         defaultResolution: '2K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 2048,  defaultHeight: 2048,  note: 'size ≥ 3,686,400 px' },
-  // ---- 万相系列 ----
-  { id: 4,  name: '万相 2.5 I2I Preview',  maxReferences: 3,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: false, supportsWatermark: false, resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '589,824~1,638,400 px；单边384~2560' },
-  { id: 5,  name: '万相 2.5 T2I Preview',  maxReferences: 0,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1280,  defaultHeight: 1280,  note: '1,638,400~2,073,600 px；单边640~2880' },
-  { id: 6,  name: '万相 2.6 Image',        maxReferences: 4,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: false, supportsWatermark: false, resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1280,  defaultHeight: 1280,  note: '589,824~4,194,304 px；单边768~2048' },
-  { id: 7,  name: '万相 2.6 T2I',          maxReferences: 0,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1280,  defaultHeight: 1280,  note: '1,638,400~2,073,600 px；单边640~2880' },
-  { id: 8,  name: '万相 2.7 Image Pro',    maxReferences: 9,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: false, supportsWatermark: false, resolutions: ['1K','2K','3K','4K'],    defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '589,824~16,777,216 px；单边768~4096' },
+  // ---- 万相 ----
+  { id: 1,  model: 'wan2.6-t2i', name: '万相 2.6 T2I', maxReferences: 0, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4], defaultQuantity: 1, defaultWidth: 1280, defaultHeight: 1280, note: '1,625,088~2,073,600 px；宽高比 1:4~4:1；单边 ≤2880；常用 1280*1280' },
+  { id: 2,  model: 'wan2.6-image', name: '万相 2.6 Image', maxReferences: 4, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: false, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4], defaultQuantity: 1, defaultWidth: 1344, defaultHeight: 576, note: '589,824~4,556,800 px；宽高比 1:4~4:1；单边 ≤4269；常用 1024*1024 / 720*1280 / 1280*720' },
+  { id: 3,  model: 'wan2.7-image-pro', name: '万相 2.7 Image Pro', maxReferences: 9, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K','4K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4], defaultQuantity: 1, defaultWidth: 1568, defaultHeight: 672, note: '589,824~16,777,216 px；宽高比 1:8~8:1；单边 240~8000；常用 1024*1024 / 1280*720 / 720*1280 / 1536*640' },
+  // ---- WAND Vega（仅官方预设尺寸，宽x高小写 x） ----
+  { id: 4,  model: 'wand-vega-image-lite', name: 'WAND Vega Image Lite', maxReferences: 3, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, sizePresets: VEGA_SIZE_PRESETS, defaultSizePreset: '1024x1024', sizePresetsOnly: true, note: '仅支持官方预设尺寸（宽x高，小写 x），不可自定义' },
+  { id: 5,  model: 'wand-vega-image-flash', name: 'WAND Vega Image Flash', maxReferences: 6, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, sizePresets: VEGA_SIZE_PRESETS, defaultSizePreset: '1024x1024', sizePresetsOnly: true, note: '仅支持官方预设尺寸（宽x高，小写 x），不可自定义' },
+  { id: 6,  model: 'wand-vega-image-pro', name: 'WAND Vega Image Pro', maxReferences: 6, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, sizePresets: VEGA_SIZE_PRESETS, defaultSizePreset: '1024x1024', sizePresetsOnly: true, note: '仅支持官方预设尺寸（宽x高，小写 x），不可自定义' },
+  // ---- 豆包 Seedream ----
+  { id: 7,  model: 'doubao-seedream-4-0', name: '豆包 Seedream 4.0', maxReferences: 8, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: true, resolutions: ['1K','2K','4K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4], defaultQuantity: 1, defaultWidth: 1568, defaultHeight: 672, note: '921,600~16,777,216 px；宽高比 1:16~16:1；单边 64~8192' },
+  { id: 8,  model: 'doubao-seedream-4-5', name: '豆包 Seedream 4.5', maxReferences: 8, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: true, resolutions: ['2K','4K'], defaultResolution: '2K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4], defaultQuantity: 1, defaultWidth: 3136, defaultHeight: 1344, note: '3,686,400~16,777,216 px；宽高比 1:16~16:1；单边 64~8192' },
+  { id: 9,  model: 'doubao-seedream-5-0', name: '豆包 Seedream 5.0', maxReferences: 8, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: true, supportsWebSearch: true, outputFormats: ['png','jpeg'], resolutions: ['1K','2K','4K'], defaultResolution: '2K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4], defaultQuantity: 1, defaultWidth: 3136, defaultHeight: 1344, note: '3,686,400~16,777,216 px；宽高比 1:16~16:1；单边 64~8192' },
+  { id: 10, model: 'doubao-seedream-5-5', name: '豆包 Seedream 5.5', maxReferences: 10, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: true, outputFormats: ['png','jpeg'], backgrounds: ['auto','opaque','transparent'], resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4,5,6,7,8,9], defaultQuantity: 1, defaultWidth: 1568, defaultHeight: 672, note: '921,600~8,294,400 px；宽高比 1:16~16:1；单边 64~11520' },
+  { id: 11, model: 'doubao-seedream-5-0-pro', name: '豆包 Seedream 5.0 Pro', maxReferences: 10, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: true, outputFormats: ['png','jpeg'], resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4,5,6,7,8,9], defaultQuantity: 1, defaultWidth: 1568, defaultHeight: 672, note: '921,600~4,624,220 px；宽高比 1:16~16:1；单边 64~8602' },
+  // ---- 海外 ----
+  { id: 12, model: 'dola-seedream-5-0-pro', name: '海外 Seedream 5.0 Pro', maxReferences: 10, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: true, outputFormats: ['png','jpeg'], resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4,5,6,7,8,9], defaultQuantity: 1, defaultWidth: 1568, defaultHeight: 672, note: '921,600~4,624,220 px；宽高比 1:16~16:1；单边 64~8602' },
   // ---- GPT ----
-  { id: 9,  name: 'GPT Image 2',           maxReferences: 16, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, resolutions: [],                       defaultResolution: '',   aspectRatios: [],         defaultAspectRatio: '',  quantities: [1,2,3,4,5,6,7,8,9,10], defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '655,360~8,294,400 px；单边 ≤3840px；宽高均为 16 的倍数；宽高比 1:3~3:1（>2560×1440 为实验性）', sizePresets: [
-    { label: '自动', w: 0, h: 0 },
-    { label: '1024×1024', w: 1024, h: 1024 },
-    { label: '1536×1024', w: 1536, h: 1024 },
-    { label: '1024×1536', w: 1024, h: 1536 },
-    { label: '2048×2048', w: 2048, h: 2048 },
-    { label: '2048×1152', w: 2048, h: 1152 },
-    { label: '3840×2160', w: 3840, h: 2160 },
-    { label: '2160×3840', w: 2160, h: 3840 },
-  ]},
+  { id: 13, model: 'gpt-image-2.5-sunburst', name: 'GPT Image 2.5 Sunburst', maxReferences: 16, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, outputFormats: ['png','jpeg','webp'], backgrounds: ['auto','opaque','transparent'], resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1,2,3,4,5,6,7,8,9,10], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, sizePresets: GPT_SIZE_PRESETS, defaultSizePreset: '自动', note: '655,360~8,294,400 px；单边 ≤3840；宽高均为 16 的倍数；宽高比 ≤3:1' },
+  { id: 14, model: 'gpt-image-2.5-flare', name: 'GPT Image 2.5 Flare', maxReferences: 16, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, outputFormats: ['png','jpeg','webp'], backgrounds: ['auto','opaque','transparent'], resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1,2,3,4,5,6,7,8,9,10], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, sizePresets: GPT_SIZE_PRESETS, defaultSizePreset: '自动', note: '655,360~8,294,400 px；单边 ≤3840；宽高均为 16 的倍数；宽高比 ≤3:1' },
+  { id: 15, model: 'gpt-image-2', name: 'GPT Image 2', maxReferences: 16, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, outputFormats: ['png','jpeg','webp'], backgrounds: ['auto','opaque','transparent'], resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1,2,3,4,5,6,7,8,9,10], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, sizePresets: GPT_SIZE_PRESETS, defaultSizePreset: '自动', note: '655,360~8,294,400 px；单边 ≤3840；宽高均为 16 的倍数；宽高比 ≤3:1' },
   // ---- Nano Banana ----
-  { id: 10, name: 'Nano Banana',           maxReferences: 3,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: false, supportsWatermark: false, resolutions: [],                       defaultResolution: '',   aspectRatios: NANO_RATIOS, defaultAspectRatio: 'auto', quantities: [1],               defaultQuantity: 1, defaultWidth: 0,     defaultHeight: 0 },
-  { id: 11, name: 'Nano Banana 2',         maxReferences: 8,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: false, supportsWatermark: false, resolutions: ['1K','2K','4K'],        defaultResolution: '1K', aspectRatios: [],         defaultAspectRatio: '',   quantities: [1],               defaultQuantity: 1, defaultWidth: 0,     defaultHeight: 0 },
-  { id: 12, name: 'Nano Banana Pro',       maxReferences: 8,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: false, supportsWatermark: false, resolutions: ['1K','2K','4K'],        defaultResolution: '1K', aspectRatios: [],         defaultAspectRatio: '',   quantities: [1],               defaultQuantity: 1, defaultWidth: 0,     defaultHeight: 0 },
-  // ---- Qwen 系列 ----
-  { id: 13, name: 'Qwen Image 2.0',        maxReferences: 3,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4,5,6],        defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,194,304 px；单边512~2048' },
-  { id: 14, name: 'Qwen Image 2.0 Pro',    maxReferences: 3,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4,5,6],        defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,194,304 px；单边512~2048' },
-  { id: 15, name: 'Qwen Image Edit',        maxReferences: 3,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: [],                       defaultResolution: '',   aspectRatios: [],         defaultAspectRatio: '',  quantities: [1],                 defaultQuantity: 1, defaultWidth: 0,     defaultHeight: 0 },
-  { id: 16, name: 'Qwen Image Edit Max',   maxReferences: 3,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4,5,6],        defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,194,304 px；单边512~2048' },
-  { id: 17, name: 'Qwen Image Edit Plus',  maxReferences: 3,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4,5,6],        defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,194,304 px；单边512~2048' },
-  { id: 18, name: 'Qwen Image Max',         maxReferences: 0,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1],                 defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,194,304 px；单边512~2048' },
-  { id: 19, name: 'Qwen Image Plus',        maxReferences: 0,  supportsNegativePrompt: true,  supportsSeed: true,  supportsExpand: true,  supportsWatermark: true,  resolutions: ['1K','2K'],              defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1],                 defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,194,304 px；单边512~2048' },
-  { id: 20, name: 'Z-Image Turbo',          maxReferences: 0,  supportsNegativePrompt: false, supportsSeed: true,  supportsExpand: true,  supportsWatermark: false, resolutions: ['1K'],                    defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4],           defaultQuantity: 1, defaultWidth: 1024,  defaultHeight: 1024,  note: '262,144~4,153,344 px；单边512~2028' },
+  { id: 16, model: 'gemini-2.5-flash-image', name: 'Nano Banana', maxReferences: 3, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: false, qualityOptions: NANO_QUALITIES, defaultQuality: '1K', resolutions: [], defaultResolution: '', aspectRatios: NANO_RATIOS, defaultAspectRatio: 'auto', quantities: [1], defaultQuantity: 1, defaultWidth: 0, defaultHeight: 0, note: 'size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位 1K / 2K / 4K' },
+  { id: 17, model: 'gemini-3-pro-image', name: 'Nano Banana Pro', maxReferences: 8, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: false, qualityOptions: NANO_QUALITIES, defaultQuality: '1K', resolutions: [], defaultResolution: '', aspectRatios: NANO_RATIOS, defaultAspectRatio: 'auto', quantities: [1], defaultQuantity: 1, defaultWidth: 0, defaultHeight: 0, note: 'size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位 1K / 2K / 4K' },
+  { id: 18, model: 'gemini-3.1-flash-image', name: 'Nano Banana 2', maxReferences: 8, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: false, qualityOptions: NANO_QUALITIES, defaultQuality: '1K', resolutions: [], defaultResolution: '', aspectRatios: NANO_RATIOS, defaultAspectRatio: 'auto', quantities: [1], defaultQuantity: 1, defaultWidth: 0, defaultHeight: 0, note: 'size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位 1K / 2K / 4K' },
+  { id: 19, model: 'gemini-nano-banana-2.1', name: 'Nano Banana 2.1', maxReferences: 8, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: false, qualityOptions: NANO_QUALITIES, defaultQuality: '1K', resolutions: [], defaultResolution: '', aspectRatios: NANO_RATIOS, defaultAspectRatio: 'auto', quantities: [1], defaultQuantity: 1, defaultWidth: 0, defaultHeight: 0, note: 'size 传比例：auto / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 4:5 / 5:4 / 9:16 / 16:9 / 21:9；quality 传档位 1K / 2K / 4K' },
+  // ---- Qwen ----
+  { id: 20, model: 'qwen-image-max', name: 'Qwen Image Max', maxReferences: 0, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '', quantities: [1], defaultQuantity: 1, defaultWidth: 1664, defaultHeight: 928, note: '262,144~2,768,896 px；单边 512~1664；常用 1664*928 / 1472*1104 / 1328*1328 / 1104*1472 / 928*1664' },
+  { id: 21, model: 'qwen-image-2.0', name: 'Qwen Image 2.0', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '', quantities: [1,2,3,4,5,6], defaultQuantity: 1, defaultWidth: 2688, defaultHeight: 1536, note: '262,144~4,194,304 px；单边 ≤8192；常用 1024*1024 / 1280*720 / 720*1280' },
+  { id: 22, model: 'qwen-image-2.0-pro', name: 'Qwen Image 2.0 Pro', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '', quantities: [1,2,3,4,5,6], defaultQuantity: 1, defaultWidth: 2688, defaultHeight: 1536, note: '262,144~4,194,304 px；单边 ≤8192；常用 1024*1024 / 1280*720 / 720*1280' },
+  { id: 23, model: 'qwen-image-3.0', name: 'Qwen Image 3.0', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4,5,6], defaultQuantity: 1, defaultWidth: 2048, defaultHeight: 2048, note: '262,144~4,194,304 px；宽高比 1:8~8:1；单边 ≤5792' },
+  { id: 24, model: 'qwen-image-3.0-pro', name: 'Qwen Image 3.0 Pro', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1,2,3,4,5,6], defaultQuantity: 1, defaultWidth: 2048, defaultHeight: 2048, note: '262,144~4,194,304 px；宽高比 1:8~8:1；单边 ≤5792' },
+  { id: 25, model: 'qwen-image-edit', name: 'Qwen Image Edit', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1], defaultQuantity: 1, defaultWidth: 0, defaultHeight: 0, note: '不传 size，输出跟随参考图' },
+  { id: 26, model: 'qwen-image-edit-max', name: 'Qwen Image Edit Max', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4,5,6], defaultQuantity: 1, defaultWidth: 1344, defaultHeight: 576, note: '262,144~4,194,304 px；单边 512~2048' },
+  { id: 27, model: 'qwen-image-edit-plus', name: 'Qwen Image Edit Plus', maxReferences: 3, supportsNegativePrompt: true, supportsSeed: true, supportsExpand: true, supportsWatermark: true, resolutions: ['1K','2K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '21:9', quantities: [1,2,3,4,5,6], defaultQuantity: 1, defaultWidth: 1344, defaultHeight: 576, note: '262,144~4,194,304 px；单边 512~2048' },
+  { id: 28, model: 'qwen-mt-image', name: 'Qwen MT Image', maxReferences: 1, supportsNegativePrompt: false, supportsSeed: false, supportsExpand: false, supportsWatermark: false, resolutions: [], defaultResolution: '', aspectRatios: [], defaultAspectRatio: '', quantities: [1], defaultQuantity: 1, defaultWidth: 0, defaultHeight: 0, note: '不传 size，输出与原图同尺寸' },
+  // ---- Z-Image ----
+  { id: 29, model: 'z-image-turbo', name: 'Z-Image Turbo', maxReferences: 0, supportsNegativePrompt: false, supportsSeed: true, supportsExpand: false, supportsWatermark: false, resolutions: ['1K'], defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1], defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, note: '262,144~4,194,304 px；单边 ≤2048；常用 1024*1024 / 832*1248 / 1248*832 / 864*1152 / 1152*864 / 720*1280 / 1280*720 / 1344*576' },
+];
 ];
 
 // ========== 视频生成模型 ==========
@@ -908,13 +977,15 @@ const videoModels = [
   { id: 117, name: 'HappyHorse 1.0 T2V',      maxReferences: 0,  maxRefImages: 0, maxRefVideos: 0, supportsNegativePrompt: false, supportsSeed: true,  resolutions: ['1K','2K'],          defaultResolution: '1K', aspectRatios: STD_RATIOS, defaultAspectRatio: '1:1', quantities: [1],      defaultQuantity: 1, defaultWidth: 1024, defaultHeight: 1024, note: '仅文生视频' },
 ];
 
-const selectedModel = ref(models[7]);
+const selectedModel = ref(models.find((m) => m.model === 'wan2.7-image-pro') || models[0]);
 const selectedVideoModel = ref(videoModels[4]);
 
 const filteredModels = computed(() => {
-  if (!modelSearch.value) return models;
-  return models.filter((model) =>
-    model.name.toLowerCase().includes(modelSearch.value.toLowerCase())
+  const keyword = modelSearch.value.trim().toLowerCase();
+  if (!keyword) return models;
+  return models.filter(
+    (model) =>
+      model.name.toLowerCase().includes(keyword) || model.model.toLowerCase().includes(keyword)
   );
 });
 
@@ -1026,7 +1097,10 @@ const applyModelDefaults = (model) => {
   // 有分辨率+比例的模型默认锁定链接图标
   const hasResAndRatio = (model.resolutions?.length || 0) > 0 && (model.aspectRatios?.length || 0) > 0;
   sizeLinked.value = hasResAndRatio;
-  selectedSizePreset.value = '';
+  selectedSizePreset.value = model.defaultSizePreset || '';
+  selectedQuality.value = model.defaultQuality || '';
+  selectedOutputFormat.value = model.outputFormats?.[0] || '';
+  selectedBackground.value = model.backgrounds?.[0] || '';
 };
 
 const referenceImages = ref([]);
@@ -1049,6 +1123,9 @@ const sizeHeight = ref(1024);
 const sizeLinked = ref(true);
 const selectedQuantity = ref(1);
 const selectedSizePreset = ref('');
+const selectedQuality = ref('');
+const selectedOutputFormat = ref('');
+const selectedBackground = ref('');
 
 // 从当前模型派生可选列表
 const currentModel = computed(() => {
@@ -1080,6 +1157,15 @@ const hasAspectRatioConfig = computed(() => (currentModel.value?.aspectRatios?.l
 const hasSizeConfig = computed(() => (hasResolutionConfig.value && hasAspectRatioConfig.value) || (currentModel.value?.sizePresets?.length || 0) > 0);
 const useSizePresets = computed(() => (currentModel.value?.sizePresets?.length || 0) > 0);
 const sizePresets = computed(() => currentModel.value?.sizePresets || []);
+// 仅允许从预设尺寸里选（WAND Vega 系列不可自定义 W/H）
+const sizePresetsOnly = computed(() => !!currentModel.value?.sizePresetsOnly);
+// 画质 / 输出格式 / 背景（按模型能力显示）
+const hasQualityConfig = computed(() => (currentModel.value?.qualityOptions?.length || 0) > 0);
+const qualityOptions = computed(() => currentModel.value?.qualityOptions || []);
+const hasOutputFormatConfig = computed(() => (currentModel.value?.outputFormats?.length || 0) > 0);
+const outputFormats = computed(() => currentModel.value?.outputFormats || []);
+const hasBackgroundConfig = computed(() => (currentModel.value?.backgrounds?.length || 0) > 0);
+const backgrounds = computed(() => currentModel.value?.backgrounds || []);
 
 // 动态触发器文本 (图片: 1K · 16:9 · 1820×1024 · 1张 / 视频: 720p · 4s · 16:9)
 const bottomConfigLabel = computed(() => {
@@ -1092,6 +1178,7 @@ const bottomConfigLabel = computed(() => {
   }
   const parts = [];
   if (selectedResolution.value) parts.push(selectedResolution.value);
+  if (selectedQuality.value) parts.push(selectedQuality.value);
   const ratio = currentAspectRatioOptions.value.find(a => a.value === selectedAspectRatio.value);
   if (ratio && ratio.value !== 'auto') parts.push(ratio.label);
   if (ratio && ratio.value === 'auto') parts.push('auto');

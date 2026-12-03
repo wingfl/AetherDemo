@@ -776,7 +776,8 @@ const staleRefCount = computed(() => staleRefSlots.value.length)
 
 // 是否为「坐标写进 prompt」类模型（当前仅 Seedream 5.0 Pro）
 // 依据：BytePlus 官方交互编辑指南 —— 坐标以 <bbox> 标记写进 prompt 提交，无独立坐标字段
-const isSeedreamModel = computed(() => selectedModel.value.startsWith('doubao-seedream'))
+// 注：model 值与参数表一致 —— 国内 doubao-seedream-5-0-pro、海外 dola-seedream-5-0-pro（能力一致、共用同一约束）
+const isSeedreamModel = computed(() => /^(doubao|dola)-seedream/.test(selectedModel.value))
 
 // @ 引用能力是否可用：只看处理方式与模型，**不看画布上有没有框**
 // 二者用途不同，不能合并：清除画布后框为 0，但仍是「框选 + Seedream」，
@@ -887,7 +888,7 @@ const REQ_KEY_BY_MODEL = {
   'z-image-turbo': 'z-image-turbo',
   'wan2.7-image-pro': 'wan2.7-image-pro',
   'doubao-seedream-5-0-pro': 'doubao-seedream-5-0-pro',
-  'doubao-seedream-5-0-pro-oversea': 'doubao-seedream-5-0-pro',
+  'dola-seedream-5-0-pro': 'doubao-seedream-5-0-pro',
   'volcengine-expand-image-canvas': 'volcengine-expand-image-canvas',
 }
 
@@ -904,23 +905,25 @@ const getImageExt = (file) => {
 
 let imageUidCounter = 0
 
-// 局部重绘模型（label 用官方名）
+// 局部重绘模型（label / model 值 / catalogRowId 均按 Aether 生图模型参数表）
 // mode 字段：mask=涂抹（走 mask 蒙版参数），bbox=框选（走 bbox 坐标参数）
 // 涂抹（mask）：GPT Image 2、GPT Image 2.5 Flare / Sunburst、Z-Image Turbo
-// 框选（bbox）：Wan 2.7 Image Pro、Doubao Seedream 5.0 Pro（国内+海外）
-// 未支持（不列入本下拉）：wan2.6/2.5、qwen 全系（含 Qwen Image 3.0 / 3.0 Pro，官方参数无 mask/bbox，只支持自然语言编辑）、Qwen MT Image（图片翻译模型）、
-//   gemini 全系（Nano Banana 系列；官方中文文档图片编辑章节有「修复（语义遮盖）」一节，但原文写明是「通过对话定义『蒙版』」，请求中无 mask 图片参数、无坐标/边界框参数）、doubao 4-0/4-5/5-0 Lite、WAND Vega Image 全系（腾讯云官方仅「文生图 / 参考生图」，无 mask/bbox/扩图）
-// 注：以上未支持清单依据 2026-09-14 各处官方文档复核
+// 框选（bbox）：万相 2.7 Image Pro、豆包 Seedream 5.0 Pro（国内 + 海外）
+// 未支持（不列入本下拉）：参数表中只有自然语言编辑（image_to_image）、没有 mask / bbox 参数的型号 ——
+//   qwen-image-edit / edit-max / edit-plus、qwen-image-2.0 / 2.0-pro / 3.0 / 3.0-pro、qwen-mt-image（图片翻译）、
+//   doubao-seedream-4-0 / 4-5 / 5-0 / 5-5、wan2.6-image、gemini 全系（Nano Banana 系列）、WAND Vega Image 全系
+// 注：未支持清单依据 2026-12-03 的参数表复核；本下拉只收 mask / bbox 两类，表中其余 image_to_image 型号不进列表
 const modelOptions = ref([
   { value: 'gpt-image-2', label: 'GPT Image 2', mode: 'mask', catalogRowId: 'gpt-image-2__image_to_image__GPTImage2EditNodeNeorigin' },
-  // GPT Image 2.5（Flare / Sunburst，2026-09-08 发布）：官方 /images/edits 的 model 参数说明原文将二者列入 "The GPT image model to use for image editing"
-  // （模型级明文，非仅"接口有 mask"的接口级推断）；该接口含 mask 参数 → 归入涂抹重绘
-  { value: 'gpt-image-2.5-flare', label: 'GPT Image 2.5 Flare', mode: 'mask' },
-  { value: 'gpt-image-2.5-sunburst', label: 'GPT Image 2.5 Sunburst', mode: 'mask' },
+  // GPT Image 2.5（Flare / Sunburst）：官方 /images/edits 的 model 参数说明将二者列入 "The GPT image model to use for image editing"，
+  // 该接口含 mask 参数 → 归入涂抹重绘；catalogRowId 取参数表里的 image_to_image 行
+  { value: 'gpt-image-2.5-flare', label: 'GPT Image 2.5 Flare', mode: 'mask', catalogRowId: 'gpt-image-2.5-flare__image_to_image__GPTImage2TextNodeNeorigin' },
+  { value: 'gpt-image-2.5-sunburst', label: 'GPT Image 2.5 Sunburst', mode: 'mask', catalogRowId: 'gpt-image-2.5-sunburst__image_to_image__GPTImage2TextNodeNeorigin' },
+  // Z-Image Turbo：走 fal inpaint 节点；参数表里 z-image-turbo 只有 text_to_image 行，此条属另一条涂抹链路（保留，待产品确认）
   { value: 'z-image-turbo', label: 'Z-Image Turbo', mode: 'mask', catalogRowId: 'z-image-turbo__image_to_image__BLZImageInpaintNeorigin' },
-  { value: 'wan2.7-image-pro', label: 'Wan 2.7 Image Pro', mode: 'bbox', catalogRowId: 'wan2.7-image-pro__image_to_image__WanImageToImageApiNeorigin' },
-  { value: 'doubao-seedream-5-0-pro', label: 'Doubao Seedream 5.0 Pro', mode: 'bbox', catalogRowId: 'doubao-seedream-5-0-pro__image_to_image__ByteDanceImageNodeNeorigin' },
-  { value: 'doubao-seedream-5-0-pro-oversea', label: '海外 Doubao Seedream 5.0 Pro', mode: 'bbox', catalogRowId: 'doubao-seedream-5-0-pro-oversea__image_to_image__ByteDanceImageNodeNeorigin' },
+  { value: 'wan2.7-image-pro', label: '万相 2.7 Image Pro', mode: 'bbox', catalogRowId: 'wan2.7-image-pro__image_to_image__WanImageToImageApiNeorigin' },
+  { value: 'doubao-seedream-5-0-pro', label: '豆包 Seedream 5.0 Pro', mode: 'bbox', catalogRowId: 'doubao-seedream-5-0-pro__image_to_image__ByteDanceImageNodeNeorigin' },
+  { value: 'dola-seedream-5-0-pro', label: '海外 Seedream 5.0 Pro', mode: 'bbox', catalogRowId: 'dola-seedream-5-0-pro__image_to_image__ByteDanceImageNodeNeorigin' },
 ])
 
 // 按当前重绘模式（mask/bbox）过滤的模型列表
@@ -933,8 +936,8 @@ const modelOptionsForMode = computed(() => {
 // 单张 ≤30MB、宽高比 1/16~16、总像素 512×512~6000×6000；size 只接受档位、不接受像素；
 // 输出 1 张底图 + N 个图层（z_index=0 为底图），图层恒为 PNG
 const layerModelOptions = ref([
-  { value: 'doubao-seedream-5-0-pro', label: 'Doubao Seedream 5.0 Pro' },
-  { value: 'doubao-seedream-5-0-pro-oversea', label: '海外 Doubao Seedream 5.0 Pro' },
+  { value: 'doubao-seedream-5-0-pro', label: '豆包 Seedream 5.0 Pro' },
+  { value: 'dola-seedream-5-0-pro', label: '海外 Seedream 5.0 Pro' },
 ])
 
 // 默认工具是图层拆分，默认模型取图层组的第一个；切到重绘 / 扩图时由 watch(activeTool) 重置
